@@ -1,32 +1,184 @@
 package com.qianwang.privatewealth;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.*;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 
-/** Shared notebook materials; deterministic strokes never move between redraws. */
+/** One set of materials shared by Android views, dialogs and canvas charts. */
 public final class SketchStyle {
-    private static Typeface handwriting, numerals;
-    public final boolean blue, night;
-    public final int paper, surface, ink, muted, line, accent, pale;
-    public SketchStyle(Context context) {
-        blue=context.getSharedPreferences("appearance",0).getInt("sketch",0)==1;
-        night=(context.getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
-        paper=Color.parseColor(night?"#202523":blue?"#F4F7FA":"#FCFAF4");
-        surface=Color.parseColor(night?"#282F2C":blue?"#FCFDFF":"#FFFEF9");
-        ink=Color.parseColor(night?"#F4F0E5":blue?"#203C52":"#30332D");
-        muted=Color.parseColor(night?"#BABFB5":blue?"#526777":"#666B5F");
-        line=Color.parseColor(night?"#515D53":blue?"#B8C9D5":"#C5CAB8");
-        accent=Color.parseColor(night?"#A4CBE6":blue?"#275D86":"#316A94");
-        pale=Color.parseColor(night?"#354944":blue?"#DFEAF3":"#E4EDD9");
+    enum Look {
+        MINT(2, "清屿", "趋势总览"),
+        MOON(3, "月相", "资产配置"),
+        PENCIL(0, "彩铅", "手绘分流"),
+        SEAL(4, "朱印", "涨跌月历"),
+        BLUE(5, "蓝调", "持仓速览");
+
+        final int key;
+        final String name, focus;
+        Look(int key, String name, String focus) {
+            this.key = key;
+            this.name = name;
+            this.focus = focus;
+        }
+
+        static Look fromKey(int key) {
+            for (Look look : values()) if (key == look.key) return look;
+            // Both original notebook preferences (0 and 1) belong to 彩铅.
+            return PENCIL;
+        }
     }
-    public static Typeface handwriting(Context c){if(handwriting==null)handwriting=Typeface.createFromAsset(c.getAssets(),"fonts/WenKai.ttf");return handwriting;}
-    public static Typeface numerals(Context c){if(numerals==null)numerals=Typeface.createFromAsset(c.getAssets(),"fonts/PatrickHand.ttf");return numerals;}
-    public int[] colors(){return night?new int[]{0xFF96BCDD,0xFFB6CCA2,0xFFE3B782,0xFFCAB2DC,0xFF8CC9C2,0xFFE6AEAA}:blue?new int[]{0xFF3679AA,0xFF588DA1,0xFF6B78A4,0xFF428584,0xFF5B8BBA,0xFF7C91A3}:new int[]{0xFF397EB5,0xFF809A53,0xFFC08B42,0xFF9873B1,0xFF428F89,0xFFBD7269};}
-    public Drawable paper(float d){return new Surface(paper,line,d,false,true);}
-    public Drawable box(int fill,int border,float d){return new Surface(fill,border,d,true,false);}
-    public Drawable rule(float d){return new Surface(Color.TRANSPARENT,line,d,false,false);}
+
+    final Look look;
+    final boolean blueInk, night, pencil, seal, blue;
+    final int paper, surface, ink, muted, line, accent, pale, red, green, onAccent;
+    final Typeface body, digits, headline;
+    private final int[] series;
+    private static Typeface handwriting, numerals, manrope, display;
+
+    SketchStyle(Context c) {
+        this(c, c.getSharedPreferences("appearance", 0).getInt("sketch", 0));
+    }
+
+    static int choice(SharedPreferences prefs, Look look) {
+        boolean ink = prefs.getBoolean("blueInk", prefs.getInt("sketch", 0) == 1);
+        return look == Look.PENCIL && ink ? 1 : look.key;
+    }
+
+    static void save(SharedPreferences prefs, int key) {
+        // Keep the old ink preference even after a trip through another theme.
+        boolean ink = Look.fromKey(key) == Look.PENCIL ? key == 1 : choice(prefs, Look.PENCIL) == 1;
+        prefs.edit().putInt("sketch", key).putBoolean("blueInk", ink).apply();
+    }
+
+    SketchStyle(Context c, int key) {
+        look = Look.fromKey(key);
+        blueInk = key == 1;
+        pencil = look == Look.PENCIL;
+        seal = look == Look.SEAL;
+        blue = look == Look.BLUE;
+        night = look == Look.MOON || (c.getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        body = pencil ? handwriting(c) : seal ? Typeface.SERIF : Typeface.DEFAULT;
+        digits = pencil ? numerals(c) : seal ? Typeface.SERIF : manrope(c, false);
+        headline = pencil ? body : seal ? Typeface.create(Typeface.SERIF, Typeface.BOLD) : manrope(c, true);
+        switch (look) {
+            case MINT:
+                paper = night ? 0xff101e1b : 0xfffcfdfb;
+                surface = night ? 0xff1a2d28 : 0xffffffff;
+                ink = night ? 0xffedf9f2 : 0xff15312b;
+                muted = night ? 0xffacc7bc : 0xff536b63;
+                line = night ? 0xff334c43 : 0xffdbe8e1;
+                accent = night ? 0xff7be0bb : 0xff00765a;
+                pale = night ? 0xff214d40 : 0xffd7f3e4;
+                series = night ? new int[]{0xff9edae1, 0xff40be92, 0xffffc660, 0xffac9aea, 0xfff09b89, 0xff87b8ff}
+                        : new int[]{0xff7fcbb4, 0xff087659, 0xffefb451, 0xff8269af, 0xffcc7365, 0xff5791c3};
+                break;
+            case MOON:
+                paper = 0xff161923; surface = 0xff28293b; ink = 0xfff8f6ef;
+                muted = 0xffb4b6c6; line = 0xff35384a; accent = 0xffd4c3fe; pale = 0xff373250;
+                series = new int[]{0xff82c6ee, 0xffbba2fd, 0xfff7b883, 0xff87dbbe, 0xffff99b8, 0xffd0df86};
+                break;
+            case SEAL:
+                paper = night ? 0xff251d1a : 0xfff9f5ed;
+                surface = night ? 0xff322723 : 0xfffffcf6;
+                ink = night ? 0xfffcf1df : 0xff302525;
+                muted = night ? 0xffd2bdab : 0xff71655c;
+                line = night ? 0xff574239 : 0xffd9cbb8;
+                accent = night ? 0xffffa18d : 0xffa63723;
+                pale = night ? 0xff562e28 : 0xfff5dfd4;
+                series = night ? new int[]{0xffebc585,0xfff99b84,0xff9bc8b7,0xffadb4d4,0xffe9acc6,0xffc7ce9c}
+                        : new int[]{0xffb98b45,0xffa63723,0xff53786e,0xff667395,0xffa95c80,0xff838440};
+                break;
+            case BLUE:
+                paper = night ? 0xff10192a : 0xfff8faff;
+                surface = night ? 0xff1b2840 : 0xffffffff;
+                ink = night ? 0xfff1f5ff : 0xff142447;
+                muted = night ? 0xffafc2e5 : 0xff53617c;
+                line = night ? 0xff364660 : 0xffd7deed;
+                accent = night ? 0xff99bfff : 0xff1647bd;
+                pale = night ? 0xff253e70 : 0xffe0e9ff;
+                series = night ? new int[]{0xff8acaff,0xff6d92ff,0xfff9bc71,0xff8bd8d6,0xffc89ced,0xfff8a0a8}
+                        : new int[]{0xff7eafff,0xff1744be,0xffe79539,0xff258b8b,0xff9462c8,0xffcf6c7a};
+                break;
+            default:
+                paper = night ? (blueInk ? 0xff18222d : 0xff24231f) : blueInk ? 0xfff4f7fa : 0xfffcf9ef;
+                surface = night ? (blueInk ? 0xff223140 : 0xff302e29) : blueInk ? 0xfffcfdff : 0xfffffdf6;
+                ink = night ? 0xfff4f0e5 : blueInk ? 0xff203c52 : 0xff302e29;
+                muted = night ? 0xffc7c5b9 : blueInk ? 0xff526777 : 0xff655e52;
+                line = night ? 0xff5b615c : blueInk ? 0xffb8c9d5 : 0xffd6cdb7;
+                accent = night ? 0xffa4cbe6 : blueInk ? 0xff275d86 : 0xff295e8b;
+                pale = night ? 0xff354944 : blueInk ? 0xffdfeaf3 : 0xffdcead1;
+                series = blueInk ? new int[]{0xff528bb9,0xff689dab,0xff7183ba,0xff4f999b,0xff6a9bc8,0xff8ca7bd}
+                        : night ? new int[]{0xff96bcdd,0xffb6cca2,0xffe3b782,0xffcab2dc,0xff8cc9c2,0xffe6aeaa}
+                        : new int[]{0xff498bc5,0xff86ae68,0xff9778be,0xffcf853d,0xff359b98,0xffbd7269};
+        }
+        red = night ? 0xffff999f : seal ? 0xffa8301d : 0xffb52b35;
+        green = night ? 0xff89e4ba : seal ? 0xff206044 : 0xff006b4a;
+        onAccent = night ? paper : Color.WHITE;
+    }
+
+    int masthead() { return blue ? (night ? 0xff19377e : 0xff1745bb) : paper; }
+    int onMasthead() { return blue ? Color.WHITE : ink; }
+    int chartColor(int index) { return series[index % series.length]; }
+    int[] colors() { return series.clone(); }
+    float radius(float requested) { return seal ? Math.min(3, requested) : requested; }
+    String label() { return blueInk ? "彩铅 · 蓝墨" : look.name; }
+
+    private static Typeface handwriting(Context c) {
+        if (handwriting == null) handwriting = Typeface.createFromAsset(c.getAssets(),"fonts/WenKai.ttf");
+        return handwriting;
+    }
+    private static Typeface numerals(Context c) {
+        if (numerals == null) numerals = Typeface.createFromAsset(c.getAssets(),"fonts/PatrickHand.ttf");
+        return numerals;
+    }
+    private static Typeface manrope(Context c, boolean heavy) {
+        if (heavy && display != null) return display;
+        if (!heavy && manrope != null) return manrope;
+        Typeface face = new Typeface.Builder(c.getAssets(), "fonts/Manrope.ttf")
+                .setFontVariationSettings(heavy ? "'wght' 800" : "'wght' 650").build();
+        if (face == null) face = Typeface.DEFAULT_BOLD;
+        if (heavy) display = face; else manrope = face;
+        return face;
+    }
+
+    Drawable paper(float d) { return pencil ? new Surface(paper,line,d,false,true) : new ColorDrawable(paper); }
+    Drawable shape(int fill, float radius, float d) {
+        if (pencil && radius > 4) return new Surface(fill,line,d,true,false);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(fill);
+        g.setCornerRadius(radius(radius) * d);
+        return g;
+    }
+    Drawable box(int fill, int border, float d) {
+        if (pencil) return new Surface(fill,border,d,true,false);
+        GradientDrawable g = (GradientDrawable) shape(fill, 9, d);
+        g.setStroke(Math.max(1,Math.round(d)),border);
+        return g;
+    }
+    Drawable pencilRule(float d) { return new Surface(Color.TRANSPARENT,muted,d,false,false); }
+    Drawable rule(float d) {
+        return pencil ? new Surface(Color.TRANSPARENT,line,d,false,false) : new ColorDrawable(line);
+    }
+    Path nodeFrame(RectF r, float d) {
+        if (pencil) return frame(r, d);
+        Path path = new Path();
+        path.addRoundRect(r, radius(7)*d, radius(7)*d, Path.Direction.CW);
+        return path;
+    }
+    void fillFlow(Canvas c, Path path, int tint, float d, int alpha) {
+        if (pencil) pencilFill(c, path, tint, d, alpha);
+        else {
+            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            paint.setColor(tint);
+            paint.setAlpha(alpha);
+            c.drawPath(path, paint);
+        }
+    }
     public static Path frame(RectF r,float d){
         float k=Math.min(8*d,Math.min(r.width(),r.height())*.18f),wave=Math.min(d,Math.min(r.width(),r.height())*.05f),cx=Math.min(20*d,r.width()*.18f),cy=Math.min(8*d,r.height()*.18f);Path p=new Path();
         p.moveTo(r.left+k,r.top+wave);p.cubicTo(r.centerX()-cx,r.top-wave,r.centerX()+cx,r.top+wave,r.right-k,r.top);

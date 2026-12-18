@@ -18,6 +18,9 @@ SUITES = {
     "calendarrefresh": ("CalendarRefresh",),
     "screenrefresh": ("ScreenRefresh",),
     "settings": ("Settings",),
+    "distribution": ("Distribution",),
+    "refinement": ("Refinement",),
+    "themes": ("Theme",),
 }
 NS = "http://schemas.android.com/apk/res/android"
 
@@ -34,7 +37,12 @@ def main():
     )
     parser.add_argument("--adb-port", type=int, default=5041)
     parser.add_argument("--suite", choices=SUITES, default="backup")
+    parser.add_argument(
+        "--captures", type=Path, help="Save synthetic theme screenshots locally"
+    )
     args = parser.parse_args()
+    if args.captures and args.suite != "themes":
+        parser.error("--captures requires --suite themes")
     if not args.serial.startswith("emulator-"):
         raise SystemExit("Use an isolated emulator for synthetic checks.")
     package = f"{APP}.selftest.{args.suite}qa"
@@ -107,6 +115,7 @@ def main():
                 "am",
                 "instrument",
                 "-w",
+                *(["-e", "capture", "yes"] if args.captures else []),
                 f"{package}/{APP}.{test}",
                 capture_output=True,
                 text=True,
@@ -115,6 +124,26 @@ def main():
             print(result.stdout)
             if "PASS " not in result.stdout or "FAIL " in result.stdout:
                 raise SystemExit(f"Android {test} checks failed")
+        if args.captures:
+            args.captures.mkdir(parents=True, exist_ok=True)
+            tools = [*adb, "exec-out", "run-as", package]
+            names = run(
+                *tools,
+                "ls",
+                "-1",
+                "files/theme-captures",
+                capture_output=True,
+                text=True,
+            )
+            for name in names.stdout.splitlines():
+                if Path(name).name != name or not name.endswith(".png"):
+                    raise SystemExit("Unexpected synthetic screenshot name")
+                shot = run(
+                    *tools, "cat", f"files/theme-captures/{name}", capture_output=True
+                )
+                if not shot.stdout.startswith(b"\x89PNG\r\n\x1a\n"):
+                    raise SystemExit(f"Invalid screenshot {name}")
+                (args.captures / name).write_bytes(shot.stdout)
     finally:
         run(*adb, "uninstall", package)
 

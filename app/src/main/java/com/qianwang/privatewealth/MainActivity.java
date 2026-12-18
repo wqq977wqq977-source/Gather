@@ -2,7 +2,6 @@ package com.qianwang.privatewealth;
 
 import android.app.*;
 import android.content.*;
-import android.content.res.Configuration;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.os.*;
@@ -15,15 +14,11 @@ import android.graphics.drawable.RippleDrawable;
 import android.content.res.ColorStateList;
 import android.view.*;
 import android.widget.*;
-import org.json.*;
-import java.io.*;
-import java.nio.charset.StandardCharsets;
 import java.text.*;
 import java.util.*;
 import java.util.function.Consumer;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
 public class MainActivity extends Activity {
@@ -35,7 +30,7 @@ public class MainActivity extends Activity {
     private DisplayMoney money;
     private ArrayList<String> sankeyPath=new ArrayList<>();
     private int bg, surface, ink, muted, line, accent, pale, red, positive;
-    private ProgressDialog backupProgress;
+    private AlertDialog backupProgress;
     private AlertDialog backupConfirmation;
     private boolean choosingBackup;
     private boolean backupDeferredRender;
@@ -45,7 +40,9 @@ public class MainActivity extends Activity {
     private boolean sankeyExpanded;
     private int refreshSankeyScroll;
     private int distributionMode=0;
+    private View distributionAnchor;
     private int statisticsDays=30;
+    private TextView yearStamp;
     private YearMonth calendarMonth=YearMonth.from(LocalDate.parse(WealthStore.today()));
     private String calendarSelected;
     private boolean followToday=true;
@@ -62,6 +59,7 @@ public class MainActivity extends Activity {
     private TextView quoteLabel;
     private Consumer<String> backgroundStatus;
     private boolean checkingHistory;
+    private boolean wide;
     private String displayedCurrency;
     private final Runnable onUpdate=()->{
         if(quoteRefreshButton!=null){quoteRefreshButton.setEnabled(!app.refreshing||preview);quoteRefreshButton.setAlpha(quoteRefreshButton.isEnabled()?1f:.4f);}
@@ -108,10 +106,17 @@ public class MainActivity extends Activity {
         hidden=getPreferences(0).getBoolean("hide",false);
         calendarPercent=getPreferences(0).getBoolean("calendarPercent",false);
         if(saved!=null){ArrayList<String> path=saved.getStringArrayList("sankeyPath");if(path!=null)sankeyPath=path;tab=saved.getInt("tab",navOrder()[0]);settingsPage=saved.getBoolean("settingsPage",false);navigationSettingsPage=saved.getBoolean("navigationSettingsPage",false);if(tab==2)tab=0;detailId=saved.getString("detail");sankeyPage=saved.getBoolean("sankeyPage",false);sankeyAccountKey=saved.getString("sankeyAccountKey");sankeyCategory=saved.getInt("sankeyCategory",-1);statisticsDays=saved.getInt("statisticsDays",30);calendarMonth=YearMonth.parse(saved.getString("calendarMonth",calendarMonth.toString()));calendarSelected=saved.getString("calendarSelected");calendarPercent=saved.getBoolean("calendarPercent",false);choosingBackup=saved.getBoolean("choosingBackup",false);}
-        if(saved!=null)followToday=saved.getBoolean("followToday",true);
+        if(saved!=null) {
+            followToday=saved.getBoolean("followToday",true);
+            appearancePage=saved.getBoolean("appearancePage",false);
+            overviewDays=saved.getInt("overviewDays",30);
+            distributionMode=saved.getInt("distributionMode",0);
+            moonAccount=saved.getString("moonAccount");
+        }
         palette();
-        hand=SketchStyle.handwriting(this);figures=SketchStyle.numerals(this);
-        if(saved!=null&&saved.getBoolean("preview",false)){createPreview();sankeyPage=saved.getBoolean("sankeyPage",false);}
+        if(saved!=null&&saved.getBoolean("preview",false)){
+            createPreview();sankeyPage=saved.getBoolean("sankeyPage",false);detailId=saved.getString("detail");
+        }
         render();scheduleQuotes();
     }
     @Override protected void onResume(){
@@ -126,25 +131,45 @@ public class MainActivity extends Activity {
         handler.postDelayed(ticker,60000);
     }
     @Override protected void onPause(){super.onPause();app.listeners.remove(onUpdate);app.backup.listen(null);if(backupConfirmation!=null){backupConfirmation.dismiss();backupConfirmation=null;}if(backupProgress!=null){backupProgress.dismiss();backupProgress=null;}handler.removeCallbacks(ticker);}
-    @Override protected void onSaveInstanceState(Bundle out){out.putBoolean("settingsPage",settingsPage);out.putBoolean("navigationSettingsPage",navigationSettingsPage);out.putBoolean("choosingBackup",choosingBackup);out.putStringArrayList("sankeyPath",sankeyPath);out.putBoolean("sankeyPage",sankeyPage);out.putString("sankeyAccountKey",sankeyAccountKey);out.putInt("sankeyCategory",sankeyCategory);out.putInt("statisticsDays",statisticsDays);out.putString("calendarMonth",calendarMonth.toString());out.putString("calendarSelected",calendarSelected);out.putBoolean("followToday",followToday);out.putBoolean("calendarPercent",calendarPercent);out.putBoolean("preview",preview);out.putInt("tab",tab);out.putString("detail",detailId);super.onSaveInstanceState(out);}
-    @Override public void onBackPressed(){if(settingsPage){if(navigationSettingsPage)navigationSettingsPage=false;else settingsPage=false;render();}else if(detailId!=null){detailId=null;render();}else if(sankeyPage){if(!sankeyPath.isEmpty())sankeyPath.remove(sankeyPath.size()-1);else sankeyPage=false;sankeyAccountKey=null;render();}else if(tab!=navOrder()[0]){tab=navOrder()[0];render();}else if(preview)exitPreview();else super.onBackPressed();}
+    @Override protected void onSaveInstanceState(Bundle out){out.putBoolean("appearancePage",appearancePage);out.putInt("overviewDays",overviewDays);out.putInt("distributionMode",distributionMode);out.putString("moonAccount",moonAccount);out.putBoolean("settingsPage",settingsPage);out.putBoolean("navigationSettingsPage",navigationSettingsPage);out.putBoolean("choosingBackup",choosingBackup);out.putStringArrayList("sankeyPath",sankeyPath);out.putBoolean("sankeyPage",sankeyPage);out.putString("sankeyAccountKey",sankeyAccountKey);out.putInt("sankeyCategory",sankeyCategory);out.putInt("statisticsDays",statisticsDays);out.putString("calendarMonth",calendarMonth.toString());out.putString("calendarSelected",calendarSelected);out.putBoolean("followToday",followToday);out.putBoolean("calendarPercent",calendarPercent);out.putBoolean("preview",preview);out.putInt("tab",tab);out.putString("detail",detailId);super.onSaveInstanceState(out);}
+    @Override public void onBackPressed(){if(settingsPage){leaveSettings();}else if(detailId!=null){detailId=null;render();}else if(sankeyPage){if(!sankeyPath.isEmpty())sankeyPath.remove(sankeyPath.size()-1);else sankeyPage=false;sankeyAccountKey=null;render();}else if(tab!=navOrder()[0]){tab=navOrder()[0];render();}else if(preview)exitPreview();else super.onBackPressed();}
     @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused)applySystemBars(getWindow());}
     private void applySystemBars(Window window){
-        if(android.os.Build.VERSION.SDK_INT>=30){android.view.WindowInsetsController c=window.getInsetsController();if(c!=null){int mask=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;c.setSystemBarsAppearance(night?0:mask,mask);}}else window.getDecorView().setSystemUiVisibility(night?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        // A floating dialog draws a dark scrim behind the system status bar.
+        boolean lightStatus=window==getWindow()&&!night&&!sketch.blue;
+        if(Build.VERSION.SDK_INT>=30){
+            WindowInsetsController c=window.getInsetsController();
+            int status=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
+            int nav=WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            if(c!=null)c.setSystemBarsAppearance((lightStatus?status:0)|(night?0:nav),status|nav);
+        } else {
+            window.getDecorView().setSystemUiVisibility((lightStatus?View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR:0)
+                    |(night?0:View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR));
+        }
     }
     private void palette(){
-        night=(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
-        sketch=new SketchStyle(this);bg=sketch.paper;surface=sketch.surface;ink=sketch.ink;muted=sketch.muted;line=sketch.line;accent=sketch.accent;pale=sketch.pale;
-        red=Color.parseColor(night?"#F3B3A7":"#A23D36");positive=Color.parseColor(night?"#A3D1B3":"#376A4D");
+        sketch=new SketchStyle(this);
+        night=sketch.night; bg=sketch.paper; surface=sketch.surface; ink=sketch.ink;
+        muted=sketch.muted; line=sketch.line; accent=sketch.accent; pale=sketch.pale;
+        red=sketch.red; positive=sketch.green; hand=sketch.body; figures=sketch.digits;
     }
-    private String screenRoute(){return (preview?"preview/":"ledger/")+(settingsPage?(navigationSettingsPage?"navigation":"settings"):detailId!=null?"account/"+detailId:sankeyPage?"sankey":"tab/"+tab);}
+    private String screenRoute(){return (preview?"preview/":"ledger/")+(settingsPage?(appearancePage?"appearance":navigationSettingsPage?"navigation":"settings"):detailId!=null?"account/"+detailId:sankeyPage?"sankey":"tab/"+tab);}
     private void ensureScreenShell(){
         if(root!=null)return;
-        root=column();headerHost=column();navigationHost=column();
+        root=new ScreenRoot();headerHost=column();navigationHost=column();
         root.setOnApplyWindowInsetsListener((v,insets)->{v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());return insets;});
         viewport=new ScrollView(this);viewport.setFillViewport(true);viewport.setClipToPadding(false);viewport.setVerticalScrollBarEnabled(false);
-        body=column();body.setPadding(dp(24),dp(24),dp(24),dp(28));viewport.addView(body);
-        root.addView(headerHost);root.addView(viewport,new LinearLayout.LayoutParams(-1,0,1));root.addView(navigationHost);
+        body=column();body.setClipToPadding(false);viewport.addView(body);
+        wide=getResources().getConfiguration().screenWidthDp>=600;
+        if(wide){
+            root.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout page=column();
+            root.addView(navigationHost,new LinearLayout.LayoutParams(-2,-1));
+            root.addView(page,new LinearLayout.LayoutParams(0,-1,1));
+            page.addView(headerHost);page.addView(viewport,new LinearLayout.LayoutParams(-1,0,1));
+        }else{
+            root.addView(headerHost);root.addView(viewport,new LinearLayout.LayoutParams(-1,0,1));root.addView(navigationHost);
+        }
         setContentView(root);root.requestApplyInsets();
     }
     private void render(){
@@ -166,38 +191,548 @@ public class MainActivity extends Activity {
         body.setMinimumHeight(samePage?Math.max(body.getMinimumHeight(),body.getHeight()):0);
         if(!samePage)viewport.scrollTo(0,0);
         headerHost.removeAllViews();navigationHost.removeAllViews();body.removeAllViews();
+        distributionAnchor=null;
         renderedRoute=route;renderedSankeyByAccount=sankeyByAccount;
         root.setBackground(sketch.paper(getResources().getDisplayMetrics().density));
-        getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(surface);applySystemBars(getWindow());
-        LinearLayout top=row();top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(24),dp(4),dp(12),dp(4));
-        if(settingsPage||detailId!=null||sankeyPage)top.addView(iconButton("back","返回",()->{if(settingsPage){if(navigationSettingsPage)navigationSettingsPage=false;else settingsPage=false;}else if(detailId!=null)detailId=null;else if(sankeyPage&&!sankeyPath.isEmpty()){sankeyPath.remove(sankeyPath.size()-1);sankeyAccountKey=null;}else {sankeyPage=false;}render();}));
-        else if(tab==0){Icon mark=new Icon(this,"mark",ink);top.addView(mark,new LinearLayout.LayoutParams(dp(24),dp(24)));Space gap=new Space(this);top.addView(gap,new LinearLayout.LayoutParams(dp(10),1));}
-        TextView title=text(settingsPage?(navigationSettingsPage?"底部导航":"设置与数据"):detailId!=null?"账户详情":sankeyPage?"资产桑基图":tab==4?"资产日历":tab==0?"Gather":tab==1?"资产持仓":tab==3?"资产统计":"资金账户",20,ink,true);
-        title.setGravity(Gravity.CENTER_VERTICAL);top.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));
-        if(!settingsPage&&tab==1&&detailId==null){View refresh=iconButton("refresh",preview?"示例行情说明":app.refreshing?"行情更新中":"刷新行情",()->{if(preview)message("此页为静态示例行情，不是你的实际持仓或当前价格。");else app.refresh(null);});quoteRefreshButton=refresh;refresh.setEnabled(!app.refreshing||preview);refresh.setAlpha(refresh.isEnabled()?1f:.4f);top.addView(refresh);}
-        if(!settingsPage)top.addView(iconButton("eye",hidden?"显示金额":"隐藏金额",()->{hidden=!hidden;getPreferences(0).edit().putBoolean("hide",hidden).apply();render();}));
-        if(!settingsPage)top.addView(iconButton("settings","设置与备份",this::settings));headerHost.addView(top);divider(headerHost);
-        if(preview){LinearLayout bar=row();bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(24),0,dp(12),0);bar.setBackgroundColor(pale);bar.addView(text("示例预览 · 不计入你的资产",11,accent,false),weight());bar.addView(textAction("退出",this::exitPreview));headerHost.addView(bar);}
+        root.invalidate();
+        int side=gutter();
+        boolean front=onOverview();
+        body.setPadding(side,dp(front?(sketch.blue||sketch.look==SketchStyle.Look.MOON?0:14):16),side,dp(28));
+        getWindow().setBackgroundDrawable(new ColorDrawable(bg));
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(bg);
+        applySystemBars(getWindow());
+        renderHeader(front);
         if(!settingsPage&&app.loadError!=null&&!preview){empty("数据暂时无法读取",app.loadError,"导入备份",this::chooseImport);return;}
-        if(settingsPage){if(navigationSettingsPage)navigationSettings();else settingsHome();}else if(detailId!=null)accountDetail();else if(sankeyPage)sankey();else if(tab==0)overview();else if(tab==1)holdings();else if(tab==3)statistics();else calendar();
+        if(settingsPage){if(appearancePage)themeChoices();else if(navigationSettingsPage)navigationSettings();else settingsHome();}else if(detailId!=null)accountDetail();else if(sankeyPage)sankey();else if(tab==0)overview();else if(tab==1)holdings();else if(tab==3)statistics();else calendar();
         if(!settingsPage)navigation();
     }
+    private boolean onOverview() {
+        return !settingsPage && !sankeyPage && detailId == null && tab == 0;
+    }
+    private int gutter() {
+        int width=getResources().getConfiguration().screenWidthDp-(wide&&!settingsPage?92:0);
+        return dp(Math.max((width-580)/2, width<360 ? 14 : sketch.seal ? 19 : 22));
+    }
+
+    /** Paint the status bar inset separately, without replacing the persistent screen root. */
+    private final class ScreenRoot extends LinearLayout {
+        ScreenRoot() { super(MainActivity.this); setOrientation(VERTICAL); setWillNotDraw(false); }
+        @Override protected void onDraw(Canvas c) {
+            super.onDraw(c);
+            if(sketch.blue) {
+                Paint paint=new Paint(); paint.setColor(sketch.masthead());
+                c.drawRect(0,0,getWidth(),getPaddingTop(),paint);
+            }
+        }
+    }
+
+    private String screenTitle() {
+        if(settingsPage)return appearancePage?"界面风格":navigationSettingsPage?"底部导航":"设置与数据";
+        if(detailId!=null)return "账户详情";
+        if(sankeyPage)return "资产桑基图";
+        if(tab==4)return "资产日历";
+        if(tab==1)return "资产持仓";
+        if(tab==3)return "资产统计";
+        switch(sketch.look) {
+            case PENCIL: return "我的资产手帐";
+            case MOON: return "资产构成";
+            case SEAL: return "资产月历";
+            default: return "Gather";
+        }
+    }
+
+    private void setStampYear(int year) {
+        if (yearStamp == null) return;
+        String digits=String.format(Locale.ROOT,"%04d",year);
+        StringBuilder mark=new StringBuilder();
+        for(int i=0;i<4;i++) {
+            if(i==2)mark.append('\n');
+            mark.append("〇一二三四五六七八九".charAt(digits.charAt(i)-'0'));
+        }
+        yearStamp.setText(mark);
+        yearStamp.setContentDescription(digits+" 年");
+    }
+
+    private void renderHeader(boolean front) {
+        yearStamp=null;
+        LinearLayout top=row();
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        boolean back=settingsPage||detailId!=null||sankeyPage;
+        int side=gutter(), color=sketch.onMasthead();
+        top.setPadding(Math.max(0,side-(back?dp(14):0)),dp(4),Math.max(0,side-dp(13)),dp(4));
+        if(sketch.blue)top.setBackgroundColor(sketch.masthead());
+        if(back)top.addView(iconButton("back","返回",color,this::onBackPressed));
+        if(front && sketch.look==SketchStyle.Look.MINT){
+            top.addView(new Icon(this,"mint",accent),new LinearLayout.LayoutParams(dp(21),dp(23)));
+            top.addView(new Space(this),new LinearLayout.LayoutParams(dp(7),1));
+        }
+        LinearLayout label=row();
+        label.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title=text(screenTitle(),front?(sketch.pencil||sketch.seal?26:24):21,color,true);
+        title.setMinHeight(dp(48));title.setGravity(Gravity.CENTER_VERTICAL);title.setMaxLines(1);
+        title.setAutoSizeTextTypeUniformWithConfiguration(13,front?(sketch.pencil||sketch.seal?26:24):21,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        if("Gather".equals(screenTitle())){title.setTypeface(sketch.headline);title.setLetterSpacing(-.035f);}
+        if(sketch.seal&&!back) {
+            // The title can shrink to fit. The seal stays attached to its trailing edge.
+            label.setBaselineAligned(false);
+            label.addView(title,new LinearLayout.LayoutParams(-2,-2,1));
+            yearStamp=text("",11,sketch.onAccent,false);
+            yearStamp.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP,11);
+            yearStamp.setLineSpacing(0,1);
+            yearStamp.setGravity(Gravity.CENTER);
+            yearStamp.setBackgroundColor(accent);
+            setStampYear(YearMonth.from(LocalDate.parse(WealthStore.today())).getYear());
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(31),dp(31));
+            lp.leftMargin=dp(7);
+            label.addView(yearStamp,lp);
+            FrameLayout slot=new FrameLayout(this);
+            slot.addView(label,new FrameLayout.LayoutParams(-2,-2,Gravity.START|Gravity.CENTER_VERTICAL));
+            top.addView(slot,weight());
+        } else {
+            label.addView(title);
+            top.addView(label,weight());
+        }
+        if(appearancePage) {
+            TextView show=textAction("看总览",()->{
+                settingsPage=appearancePage=false;detailId=null;sankeyPage=false;tab=0;render();
+            });
+            show.setTextColor(sketch.blue?color:accent);
+            top.addView(show);
+        } else if(!settingsPage) {
+            if(preview) {
+                TextView demo=textAction("示例",this::exitPreview);
+                demo.setTextColor(sketch.blue?color:muted);
+                demo.setContentDescription("示例预览，点击退出，示例不计入你的资产");
+                demo.setPadding(dp(5),0,dp(5),0);
+                top.addView(demo);
+            }
+            if(tab==1 && detailId==null) {
+                View refresh=iconButton("refresh",preview?"示例行情说明":app.refreshing?"行情更新中":"刷新行情",color,()->{
+                    if(preview)message("此页为静态示例行情，不是你的实际持仓或当前价格。");else app.refresh(null);
+                });
+                quoteRefreshButton=refresh;
+                refresh.setEnabled(!app.refreshing||preview);refresh.setAlpha(refresh.isEnabled()?1f:.4f);
+                top.addView(refresh);
+            }
+            top.addView(iconButton("eye",hidden?"显示金额":"隐藏金额",color,()->{
+                hidden=!hidden;getPreferences(0).edit().putBoolean("hide",hidden).apply();render();
+            }));
+            top.addView(iconButton("settings","设置与备份",color,this::settings));
+        }
+        headerHost.addView(top);
+        if(sketch.seal||sketch.pencil){
+            LinearLayout rules=column();rules.setPadding(side,0,side,0);
+            if(sketch.seal) {
+                View strong=new View(this);strong.setBackgroundColor(ink);
+                rules.addView(strong,new LinearLayout.LayoutParams(-1,dp(1.5f)));space(rules,1);
+            }
+            if(sketch.pencil){View rule=new View(this);rule.setBackground(sketch.pencilRule(density()));rules.addView(rule,new LinearLayout.LayoutParams(-1,dp(4)));}
+            else divider(rules);
+            headerHost.addView(rules);
+        } else if(!front&&!sketch.blue)divider(headerHost);
+    }
+
     private void overview(){
         if(store.accounts.isEmpty()&&store.dailySnapshots.isEmpty()){welcome();return;}
-        LinearLayout caption=row();caption.setGravity(Gravity.CENTER_VERTICAL);caption.addView(text("总资产",14,muted,false),weight());caption.addView(text(dayLabel(WealthStore.today()),12,muted,false));body.addView(caption);
-        heroAmount(store.totalAssets());space(body,12);todayChange();
-        section("资产增长","查看统计",()->{tab=3;render();});
-        List<WealthStore.DailySnapshot> recent=historyInRange(30);trendPanel(body,recent,150);
-        space(body,20);LinearLayout split=row();split.addView(metric("资金余额",amount(store.totalCash()),ink),weight());split.addView(metric("持仓市值",amount(store.totalMarketValue()),ink),weight());body.addView(split);
-        if(!store.holdings.isEmpty()){space(body,22);marketMetrics();quoteLine();}
-        section("我的账户","添加资产",this::addAssetMenu);for(WealthStore.Account a:store.accounts)accountRow(a);
-        if(!store.accounts.isEmpty()){space(body,16);LinearLayout move=row();move.setGravity(Gravity.CENTER);move.addView(textAction("记收入",()->incomeForm(null)));move.addView(textAction("资金划转",this::transferForm));body.addView(move);}
+        switch(sketch.look){
+            case MINT:
+                totalBlock();overviewTrend(158);space(body,13);divider(body);
+                frontSection("我的账户","查看分布",this::showDistribution);
+                accountStrip();
+                break;
+            case MOON:
+                moonOverview();
+                break;
+            case PENCIL:
+                totalBlock();pencilOverview();
+                break;
+            case SEAL:
+                sealOverview();
+                break;
+            case BLUE:
+                totalBlock();positionsOverview();overviewTrend(110);
+                break;
+        }
+        if(sketch.look!=SketchStyle.Look.MINT)section("我的账户","添加资产",this::addAssetMenu);
+        int index=0;
+        for(WealthStore.Account a:store.accounts)accountRow(a,index++);
+        space(body,10);
+        LinearLayout actions=row();
+        actions.setGravity(Gravity.CENTER);
+        if(sketch.look==SketchStyle.Look.MINT)actions.addView(textAction("添加资产",this::addAssetMenu));
+        if(!store.accounts.isEmpty()){
+            actions.addView(textAction("记收入",()->incomeForm(null)));
+            actions.addView(textAction("资金划转",this::transferForm));
+        }
+        body.addView(actions);
+        space(body,22);
+        LinearLayout split=row();
+        split.addView(metric("资金余额",amount(store.totalCash()),ink),weight());
+        split.addView(metric("持仓市值",amount(store.totalMarketValue()),ink),weight());
+        body.addView(split);
+        if(!store.holdings.isEmpty()){
+            space(body,22);marketMetrics();
+            if(!sketch.blue)quoteLine();
+        }
     }
-    private void todayChange(){
-        List<WealthStore.DailySnapshot> history=store.dailySnapshots;int n=history.size();LinearLayout r=row();r.setGravity(Gravity.CENTER_VERTICAL);
-        if(n<2){r.addView(text(n==0?"添加账户后开始记录":"已开始记录 · 累积两天即可对比",12,muted,false));}
-        else{WealthStore.DailySnapshot last=history.get(n-1),previous=history.get(n-2);boolean adjacent=LocalDate.parse(previous.day).plusDays(1).toString().equals(last.day);String label=last.day.equals(WealthStore.today())?(adjacent?"今日变化":"较上次记录"):"最近记录变化";long delta=last.totalFen()-previous.totalFen();r.addView(text(label+"  ",12,muted,false));r.addView(number(signed(delta),15,hidden?muted:changeColor(delta)));TextView ratio=text("  "+changePercent(previous.totalFen(),last.totalFen()),11,muted,false);r.addView(ratio);}
-        body.addView(r);
+
+    private void showStatistics(){tab=3;statisticsDays=30;render();}
+    private void showDistribution(){
+        distributionMode=1;showStatistics();
+        if(distributionAnchor!=null){
+            View selected=distributionAnchor;
+            viewport.post(()->{if(distributionAnchor==selected&&tab==3&&!settingsPage)viewport.scrollTo(0,selected.getTop());});
+        }
+    }
+    private void showFlow(){
+        sankeyPage=true;sankeyPath.clear();sankeyAccountKey=null;sankeyCategory=-1;render();
+    }
+    private void frontSection(String title,String action,Runnable run){
+        LinearLayout header=row();header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView name=text(title,sketch.pencil?21:17,ink,true);
+        if(sketch.pencil) {
+            name.setBackground(new Highlight());
+            name.setPadding(0,dp(1),dp(3),dp(3));
+        }
+        header.addView(name);header.addView(new Space(this),weight());
+        TextView more=textAction(action,run);more.setPadding(dp(8),0,dp(3),0);
+        header.addView(more);header.addView(new Icon(this,"chevronRight",accent),new LinearLayout.LayoutParams(dp(14),dp(14)));
+        header.setOnClickListener(v->run.run());body.addView(header);
+    }
+
+    private final class Highlight extends ColorDrawable {
+        @Override public void draw(Canvas canvas){
+            Rect r=getBounds();Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+            p.setColor(sketch.blueInk?sketch.chartColor(0):sketch.night?0xff80582f:0xffffdd86);
+            canvas.save();canvas.rotate(-2,r.centerX(),r.bottom);
+            canvas.drawOval(0,r.bottom-dp(9),r.right,r.bottom-dp(1),p);canvas.restore();
+        }
+    }
+
+    private CharSequence majorAmount(long value){
+        String raw=(money.usd?"$ ":"¥ ")+amount(value);
+        SpannableString result=new SpannableString(raw);
+        result.setSpan(new RelativeSizeSpan(.52f),0,2,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        int decimal=raw.lastIndexOf('.');
+        if(decimal>=0)result.setSpan(new RelativeSizeSpan(.62f),decimal,raw.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return result;
+    }
+
+    private void totalBlock(){
+        LinearLayout hero=column();
+        int color=sketch.onMasthead();
+        if(sketch.blue){
+            GradientDrawable mast=new GradientDrawable();mast.setColor(sketch.masthead());
+            float radius=dp(26);
+            mast.setCornerRadii(new float[]{0,0,0,0,radius,radius,radius,radius});
+            hero.setBackground(mast);hero.setPadding(gutter(),dp(11),gutter(),dp(23));
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
+            p.setMargins(-gutter(),0,-gutter(),0);
+            body.addView(hero,p);
+        }else body.addView(hero);
+        if(!sketch.pencil){
+            hero.addView(text("总资产 · "+money.code(),13,sketch.blue?0xffe1ecff:muted,false));
+            space(hero,5);
+        } else space(hero,5);
+        int size=sketch.pencil?49:sketch.blue?42:44;
+        TextView total=number("",size,color);
+        total.setTypeface(sketch.pencil?figures:sketch.headline);
+        if(!sketch.pencil)total.setLetterSpacing(-.025f);
+        total.setText(majorAmount(store.totalAssets()));
+        total.setContentDescription("总资产 "+(hidden?"已隐藏":amount(store.totalAssets())+" "+money.code()));
+        fit(total,18,size);
+        hero.addView(total);space(hero,6);
+        LinearLayout change=row();change.setGravity(Gravity.CENTER_VERTICAL);
+        HeroChange delta=new HeroChange();
+        int tint=sketch.blue?0xffe1ecff:muted;
+        if(delta.comparable&&!hidden) tint=sketch.blue?onBlueChange(delta.value):changeColor(delta.value);
+        TextView label=text(delta.label,sketch.pencil?16:13,sketch.blue?0xffe1ecff:muted,false);
+        change.addView(label);
+        if(delta.comparable){
+            TextView diff=number("  "+signed(delta.value)+"   "+delta.percent,sketch.pencil?20:15,tint);
+            fit(diff,10,sketch.pencil?20:15);
+            change.addView(diff,weight());
+        }
+        hero.addView(change);
+        space(body,sketch.pencil?22:12);
+    }
+
+    private final class HeroChange {
+        final String label,percent;
+        final long value;
+        final boolean comparable;
+        HeroChange(){
+            List<WealthStore.DailySnapshot> history=store.dailySnapshots;
+            int n=history.size();
+            comparable=n>1;
+            if(!comparable){
+                value=0;label=n==0?"等待第一条记录":"已开始记录 · 累积两天即可对比";percent="";return;
+            }
+            WealthStore.DailySnapshot last=history.get(n-1),previous=history.get(n-2);
+            boolean adjacent=LocalDate.parse(previous.day).plusDays(1).toString().equals(last.day);
+            label=last.day.equals(WealthStore.today())?(adjacent?"今日":"较上次记录"):"最近记录变化";
+            value=last.totalFen()-previous.totalFen();percent=changePercent(previous.totalFen(),last.totalFen());
+        }
+    }
+
+    private int onBlueChange(long amount){
+        return amount==0?Color.WHITE:(amount>0)==redGains()?0xffffc5c4:0xffa5ffda;
+    }
+
+    private void overviewTrend(int height){
+        LinearLayout panel=column();body.addView(panel);trendContent(panel,height);
+    }
+    private void trendContent(LinearLayout panel,int height){
+        List<WealthStore.DailySnapshot> days=historyInRange(overviewDays);
+        LinearLayout header=row();header.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout tabs=row();
+        TextView label=text("",12,muted,false);
+        TextView val=number("",13,ink);
+        LinearLayout summary=row();summary.setGravity(Gravity.CENTER_VERTICAL);
+        summary.addView(label);summary.addView(val,weight());
+        long diff=days.size()<2?0:days.get(days.size()-1).totalFen()-days.get(0).totalFen();
+        label.setText("近 "+overviewDays+" 天 ");
+        fit(val,9,13);val.setText(days.size()<2?"—":signed(diff));
+        val.setTextColor(hidden||days.size()<2?muted:changeColor(diff));
+        if(sketch.blue){val.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);summary.setPadding(dp(8),0,0,0);}
+        summary.setMinimumHeight(dp(48));summary.setBackground(selectable());
+        summary.setOnClickListener(v->{tab=3;statisticsDays=overviewDays;render();});
+        for(int range:new int[]{7,30,90}){
+            boolean selected=range==overviewDays;
+            TextView button=textAction(range+" 天",()->{
+                if(overviewDays==range)return;
+                overviewDays=range;panel.removeAllViews();trendContent(panel,height);
+            });
+            button.setPadding(0,0,0,0);
+            button.setMinWidth(dp(48));button.setTextColor(selected?accent:muted);
+            button.setSelected(selected);
+            button.setContentDescription("总览近 "+range+" 天");
+            if(selected)button.setBackground(insetShape(pale,10,1,7));
+            tabs.addView(button);
+        }
+        if(sketch.blue)header.addView(tabs);
+        header.addView(summary,weight());
+        if(!sketch.blue)header.addView(tabs);
+        panel.addView(header);
+        if(days.isEmpty()){trendPanel(panel,days,height);return;}
+        List<WealthCharts.Point> points=new ArrayList<>();
+        for(WealthStore.DailySnapshot d:days)points.add(new WealthCharts.Point(d.day,money.fen(d.totalFen())));
+        WealthCharts.TrendView plot=new WealthCharts.TrendView(this,points,figures,accent,ink,muted,line,hidden);
+        plot.useCompactPlot();plot.setCurrencyLabel(money.code());
+        plot.setOnSelectionListener(index->{
+            WealthStore.DailySnapshot d=days.get(index);
+            label.setText(dayLabel(d.day)+" ");
+            val.setText(amount(d.totalFen()));val.setTextColor(ink);
+            summary.setOnClickListener(v->snapshotInfo(d));
+        });
+        panel.addView(plot,new LinearLayout.LayoutParams(-1,dp(height)));
+    }
+
+    private String accountSubtitle(WealthStore.Account a,CharSequence category){
+        if(!a.name.contentEquals(category))return a.name;
+        List<WealthStore.Holding> list=holdingList(a.id);
+        if(list.size()==1&&WealthStore.isCrypto(list.get(0)))return WealthStore.coinSymbol(list.get(0).code);
+        return list.isEmpty()?"可用现金":"现金与持仓";
+    }
+
+    private int accountColor(WealthStore.Account a,int index){
+        if("bank".equals(a.kind))return sketch.chartColor(0);
+        if("securities".equals(a.kind))return sketch.chartColor(1);
+        if("crypto".equals(a.kind))return sketch.chartColor(2);
+        return sketch.chartColor(3+index%3);
+    }
+    private void accountStrip(){
+        long total=store.totalAssets();
+        if(hidden||total<=0)return;
+        LinearLayout strip=row();
+        int i=0;
+        for(WealthStore.Account a:store.accounts){
+            long value=store.accountTotal(a);int color=accountColor(a,i++);
+            if(value<=0)continue;
+            View part=new View(this);part.setBackground(shape(color,3));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,(float)((double)value/total));
+            if(strip.getChildCount()>0&&store.accounts.size()<16)lp.leftMargin=dp(3);
+            strip.addView(part,lp);
+        }
+        body.addView(strip,new LinearLayout.LayoutParams(-1,dp(7)));space(body,6);
+    }
+
+    private void moonOverview(){
+        LocalDate now=LocalDate.parse(WealthStore.today());
+        body.addView(text(now.format(DateTimeFormatter.ofPattern("M 月 d 日    EEEE",Locale.CHINA)),13,muted,false));
+        space(body,10);
+        ArrayList<WealthStore.Account> accounts=new ArrayList<>();
+        Map<String,Long> totals=new HashMap<>();
+        for(WealthStore.Account a:store.accounts){
+            long value=store.accountTotal(a);
+            if(value>0){accounts.add(a);totals.put(a.id,value);}
+        }
+        if(!hidden)accounts.sort((a,b)->Long.compare(totals.get(b.id),totals.get(a.id)));
+        ArrayList<WealthCharts.Slice> slices=new ArrayList<>();
+        int focus=-1;
+        for(int i=0;i<accounts.size();i++){
+            WealthStore.Account a=accounts.get(i);
+            int color=accountColor(a,i);
+            for(WealthCharts.Slice slice:slices)if(slice.color==color)color=sketch.chartColor(3+i%3);
+            slices.add(new WealthCharts.Slice(a.name,totals.get(a.id),color));
+            if(!hidden&&a.id.equals(moonAccount))focus=i;
+        }
+        FrameLayout wheel=new FrameLayout(this);
+        WealthCharts.DonutView ring=new WealthCharts.DonutView(this,slices,figures,ink,muted,line,hidden);
+        ring.usePortfolioRing();
+        wheel.addView(ring,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout center=column();center.setGravity(Gravity.CENTER);
+        TextView name=text("",13,muted,false);name.setGravity(Gravity.CENTER);fit(name,10,13);
+        center.addView(name);space(center,6);
+        TextView balance=number("",26,ink);balance.setGravity(Gravity.CENTER);balance.setTypeface(sketch.headline);
+        fit(balance,12,26);center.addView(balance);space(center,8);
+        TextView detail=text("",13,ink,true);detail.setGravity(Gravity.CENTER);fit(detail,10,13);
+        center.addView(detail);
+        int diameter=Math.min(292,getResources().getConfiguration().screenWidthDp-38);
+        wheel.addView(center,new FrameLayout.LayoutParams(dp(diameter*.625f),-2,Gravity.CENTER));
+        body.addView(wheel,new LinearLayout.LayoutParams(-1,dp(diameter)));
+        space(body,10);divider(body);
+        ArrayList<View> rows=new ArrayList<>();
+        long total=store.totalAssets();
+        HeroChange change=new HeroChange();
+        Consumer<Integer> select=index->{
+            WealthStore.Account a=index<0?null:accounts.get(index);
+            moonAccount=a==null?null:a.id;
+            ring.selectAccount(index);
+            name.setText(a==null?"总资产 · "+money.code():a.name);
+            balance.setText(amount(a==null?total:store.accountTotal(a)));
+            detail.setText(hidden?"金额已隐藏":a!=null?AssetTree.share(store.accountTotal(a),total)
+                    :change.comparable?signed(change.value)+" "+change.label:change.label);
+            detail.setTextColor(hidden?muted:a==null&&change.comparable?changeColor(change.value):accent);
+            for(int j=0;j<rows.size();j++){
+                View item=rows.get(j);item.setSelected(j==index);
+                item.setBackground(j==index?shape(pale,10):selectable());
+            }
+        };
+        ring.setOnSelectionListener(select::accept);
+        for(int i=0;i<slices.size();i++){
+            int index=i;
+            WealthStore.Account a=accounts.get(i);WealthCharts.Slice slice=slices.get(i);
+            LinearLayout item=row();item.setGravity(Gravity.CENTER_VERTICAL);item.setMinimumHeight(dp(65));
+            View dot=new View(this);dot.setBackground(shape(slice.color,6));
+            item.addView(dot,new LinearLayout.LayoutParams(dp(10),dp(10)));
+            LinearLayout label=column();label.setPadding(dp(11),dp(7),dp(5),dp(7));
+            TextView kind=text("crypto".equals(a.kind)?"数字资产":kindName(a.kind),14,ink,true);fit(kind,10,14);
+            label.addView(kind);space(label,4);
+            String desc=accountSubtitle(a,kind.getText());
+            TextView sub=text(desc,12,muted,false);sub.setMaxLines(2);sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            label.addView(sub);
+            item.addView(label,weight());
+            TextView value=number(amount(slice.valueFen),16,ink);value.setGravity(Gravity.END);fit(value,10,16);
+            item.addView(value,new LinearLayout.LayoutParams(0,-2,1.08f));
+            TextView share=number(hidden?"•••":AssetTree.share(slice.valueFen,total),13,muted);
+            share.setGravity(Gravity.END);fit(share,10,13);
+            item.addView(share,new LinearLayout.LayoutParams(dp(64),-2));
+            item.setContentDescription(a.name+(hidden?"，金额已隐藏":"，"+amount(slice.valueFen)+"，占 "+share.getText()));
+            item.setFocusable(true);
+            item.setOnClickListener(v->{
+                if(hidden){detailId=a.id;render();}
+                else select.accept(a.id.equals(moonAccount)?-1:index);
+            });
+            rows.add(item);body.addView(item);divider(body);
+        }
+        select.accept(focus);
+        space(body,16);
+        List<WealthStore.DailySnapshot> days=historyInRange(30);
+        long diff=days.size()>1?days.get(days.size()-1).totalFen()-days.get(0).totalFen():0;
+        LinearLayout trend=row();trend.setGravity(Gravity.CENTER_VERTICAL);trend.setPadding(dp(16),0,dp(12),0);
+        trend.setMinimumHeight(dp(54));trend.setBackground(shape(surface,14));
+        trend.addView(text("近 30 天变化",14,ink,false),weight());
+        TextView val=number(days.size()<2?"—":signed(diff),16,hidden||days.size()<2?muted:changeColor(diff));
+        val.setGravity(Gravity.END);fit(val,10,16);trend.addView(val,weight());
+        trend.addView(new Icon(this,"chevronRight",accent),new LinearLayout.LayoutParams(dp(22),dp(20)));
+        trend.setOnClickListener(v->showStatistics());body.addView(trend);
+    }
+
+    private void pencilOverview(){
+        frontSection("钱在哪里","看趋势",this::showStatistics);
+        AssetTree.Node data=AssetTree.build(store.accounts,store.holdings,true);
+        MultiLayerSankeyView flow=new MultiLayerSankeyView(this,data,money,figures,hidden,true,true);
+        flow.setOnClickListener(v->showFlow());
+        body.addView(flow,new LinearLayout.LayoutParams(-1,ViewGroup.LayoutParams.WRAP_CONTENT));
+        space(body,12);divider(body);
+        WealthStore.DailySnapshot selected=null;
+        for(WealthStore.DailySnapshot day:store.dailySnapshots){
+            if(selected==null||day.recoveredAt>0||selected.recoveredAt==0)selected=day;
+        }
+        if(selected!=null){
+            final WealthStore.DailySnapshot day=selected;
+            LinearLayout link=row();link.setGravity(Gravity.CENTER_VERTICAL);link.setMinimumHeight(dp(55));
+            link.addView(new Icon(this,"calendar",accent),new LinearLayout.LayoutParams(dp(22),dp(22)));
+            TextView date=text("   "+LocalDate.parse(day.day).format(DateTimeFormatter.ofPattern("M 月 d 日",Locale.CHINA))
+                    +(day.recoveredAt>0?" · 已补记":" · 资产记录"),16,accent,false);
+            link.addView(date,weight());
+            link.addView(new Icon(this,"chevronRight",accent),new LinearLayout.LayoutParams(dp(18),dp(18)));
+            link.setOnClickListener(v->snapshotInfo(day));link.setBackground(selectable());
+            body.addView(link);divider(body);
+        }
+    }
+
+    private void positionsOverview(){
+        frontSection("我的持仓","全部持仓",()->{tab=1;render();});
+        if(store.holdings.isEmpty()){
+            body.addView(text("暂无持仓",14,muted,false));
+            body.addView(textAction("添加持仓",()->holdingForm(null,null)));return;
+        }
+        positionHead(true);positionList(store.holdings,true);space(body,11);
+    }
+
+    private void positionHead(boolean showTime){
+        LinearLayout header=row();header.setGravity(Gravity.CENTER_VERTICAL);header.setMinimumHeight(dp(34));
+        TextView note=text(showTime?(preview?"示例行情":quoteText()):"持仓 / 代码",11,muted,false);
+        if(showTime)quoteLabel=note;
+        header.addView(note,weight());
+        TextView amounts=text("市值 / 单价",11,muted,false);amounts.setGravity(Gravity.END);header.addView(amounts,weight());
+        TextView pct=text("涨跌幅",11,muted,false);pct.setGravity(Gravity.END);
+        header.addView(pct,new LinearLayout.LayoutParams(dp(86),-2));
+        body.addView(header);divider(body);
+    }
+
+    private void positionList(List<WealthStore.Holding> source,boolean summary){
+        List<WealthStore.Holding> positions=new ArrayList<>(source);
+        if(!hidden)positions.sort((a,b)->Long.compare(WealthStore.holdingValue(b),WealthStore.holdingValue(a)));
+        for(int i=0;i<(summary?Math.min(3,positions.size()):positions.size());i++){
+            WealthStore.Holding h=positions.get(i);
+            LinearLayout r=row();r.setGravity(Gravity.CENTER_VERTICAL);r.setMinimumHeight(dp(64));r.setPadding(0,dp(9),0,dp(9));
+            LinearLayout name=column();
+            TextView title=text(h.name==null||h.name.isEmpty()?h.code:h.name,14,ink,true);
+            title.setMaxLines(2);title.setEllipsize(android.text.TextUtils.TruncateAt.END);name.setPadding(0,0,dp(7),0);
+            name.addView(title);space(name,6);
+            name.addView(text(WealthStore.isCrypto(h)?WealthStore.coinSymbol(h.code):h.code.toUpperCase(Locale.ROOT),11,muted,false));
+            r.addView(name,weight());
+            LinearLayout data=column();
+            TextView value=number(amount(WealthStore.holdingValue(h)),15,ink);value.setGravity(Gravity.END);fit(value,9,15);
+            data.addView(value);space(data,6);
+            TextView last=number(quoted(h)?displayPrice(h.lastPriceMicros):"成本估值",11,muted);
+            last.setGravity(Gravity.END);fit(last,9,11);data.addView(last);
+            r.addView(data,weight());
+            int color=hidden||!quoted(h)||h.previousCloseMicros<=0?muted:changeColor(h.lastPriceMicros-h.previousCloseMicros);
+            TextView movement=number(hidden?"•••":WealthStore.movementPercent(h),14,color);
+            movement.setGravity(Gravity.CENTER);fit(movement,9,14);
+            movement.setBackground(shape(blendColor(bg,color,night?.16f:.09f),9));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(78),dp(39));lp.leftMargin=dp(8);
+            r.addView(movement,lp);r.setFocusable(true);
+            r.setContentDescription(title.getText()+"，"+(hidden?"金额已隐藏":"市值 "+value.getText()+" "+money.code()
+                    +"，"+(quoted(h)?"单价 "+last.getText():"成本估值")+"，"
+                    +(WealthStore.isCrypto(h)?"24 小时涨跌幅":"较昨收涨跌幅")+movement.getText()));
+            r.setOnClickListener(v->holdingDetail(h));r.setBackground(selectable());body.addView(r);divider(body);
+        }
+    }
+
+    private void sealOverview(){
+        LinearLayout line=row();line.setGravity(Gravity.CENTER_VERTICAL);
+        line.addView(text("总资产    ",14,muted,false));
+        TextView balance=number("",33,ink);balance.setText(majorAmount(store.totalAssets()));
+        balance.setGravity(Gravity.END);fit(balance,12,33);line.addView(balance,weight());
+        body.addView(line);
+        calendar();
+        frontSection("资产走势","查看曲线",this::showStatistics);
     }
 
     private void statistics(){
@@ -206,16 +741,27 @@ public class MainActivity extends Activity {
         boolean comparable=history.size()>1;long first=history.isEmpty()?0:history.get(0).totalFen(),last=history.isEmpty()?0:history.get(history.size()-1).totalFen();
         LinearLayout metrics=row();metrics.addView(metric("期间资产变化",comparable?signed(last-first):"—",comparable&&!hidden?changeColor(last-first):ink),weight());metrics.addView(metric("变化幅度",comparable?changePercent(first,last):"—",ink),weight());body.addView(metrics);space(body,18);
         trendPanel(body,history,190);
-        section("资产分布","桑基图",()->{sankeyPage=true;sankeyPath.clear();sankeyAccountKey=null;sankeyCategory=-1;render();});distribution();
+        section("资产分布","桑基图",this::showFlow);distributionAnchor=body.getChildAt(body.getChildCount()-2);distribution();
         if(!history.isEmpty()){space(body,24);long high=history.get(0).totalFen(),low=high;for(WealthStore.DailySnapshot d:history){high=Math.max(high,d.totalFen());low=Math.min(low,d.totalFen());}LinearLayout range=row();range.addView(metric("期间最高",amount(high),ink),weight());range.addView(metric("期间最低",amount(low),ink),weight());body.addView(range);}
     }
     private void calendar(){
-        LinearLayout content=column();body.addView(content);calendarContent(content);
+        // Expand the real hit area along with the drawing on narrow displays.
+        int width=dp(getResources().getConfiguration().screenWidthDp);
+        int reclaim=Math.max(0,Math.min(gutter()-dp(2),(dp(350)-width+2*gutter())/2));
+        LinearLayout content=column();
+        content.setPadding(reclaim,0,reclaim,0);
+        content.setClipToPadding(false);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+        lp.setMargins(-reclaim,0,-reclaim,0);
+        body.addView(content,lp);
+        calendarContent(content);
     }
     private void refreshCalendar(LinearLayout content){
         content.setMinimumHeight(Math.max(content.getMinimumHeight(),content.getHeight()));content.removeAllViews();calendarContent(content);
     }
     private void calendarContent(LinearLayout parent){
+        boolean compact=onOverview()&&sketch.seal;
+        setStampYear(calendarMonth.getYear());
         List<Runnable> selectionUpdates=new ArrayList<>();LinearLayout dayDetail=column();
         AssetCalendar.Month month=AssetCalendar.build(store.dailySnapshots,calendarMonth);
         YearMonth now=YearMonth.from(LocalDate.parse(WealthStore.today()));
@@ -223,46 +769,84 @@ public class MainActivity extends Activity {
         LinearLayout heading=row();heading.setGravity(Gravity.CENTER_VERTICAL);
         View before=iconButton("chevronLeft","上个月",()->{calendarMonth=calendarMonth.minusMonths(1);followToday=false;calendarSelected=null;refreshCalendar(parent);});
         before.setEnabled(calendarMonth.isAfter(earliest));before.setAlpha(before.isEnabled()?1f:.3f);heading.addView(before);
-        TextView title=text(calendarMonth.getYear()+" 年 "+calendarMonth.getMonthValue()+" 月",22,ink,true);title.setGravity(Gravity.CENTER);heading.addView(title,weight());
+        String periodTitle=compact&&calendarMonth.getYear()==now.getYear()?calendarMonth.getMonthValue()+" 月"
+                :calendarMonth.getYear()+" 年 "+calendarMonth.getMonthValue()+" 月";
+        TextView title=text(periodTitle,compact?18:21,ink,true);
+        title.setGravity(Gravity.CENTER);
+        if(compact){
+            fit(title,11,18);heading.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));
+        }else heading.addView(title,weight());
         View after=iconButton("chevronRight","下个月",()->{calendarMonth=calendarMonth.plusMonths(1);followToday=calendarMonth.equals(now);calendarSelected=null;refreshCalendar(parent);});
-        after.setEnabled(calendarMonth.isBefore(now));after.setAlpha(after.isEnabled()?1f:.3f);heading.addView(after);parent.addView(heading);
-        LinearLayout tools=row();tools.setGravity(Gravity.CENTER_VERTICAL);
-        if(store.accounts.isEmpty()&&store.dailySnapshots.isEmpty())tools.addView(textAction("添加账户",()->accountForm(null)),weight());
-        else tools.addView(textAction("回到本月",()->{calendarMonth=YearMonth.from(LocalDate.parse(WealthStore.today()));followToday=true;calendarSelected=null;refreshCalendar(parent);}),weight());
-        for(boolean percent:new boolean[]{false,true}){
-            TextView option=textAction(percent?"涨跌幅":"金额",()->{if(calendarPercent==percent)return;calendarPercent=percent;getPreferences(0).edit().putBoolean("calendarPercent",percent).apply();refreshCalendar(parent);});
-            option.setSelected(calendarPercent==percent);option.setBackground(calendarPercent==percent?shape(pale,10):selectable());tools.addView(option);
+        after.setEnabled(calendarMonth.isBefore(now));after.setAlpha(after.isEnabled()?1f:.3f);
+        heading.addView(after);parent.addView(heading);
+        LinearLayout tools=compact?heading:row();tools.setGravity(Gravity.CENTER_VERTICAL);
+        if(!compact){
+            if(store.accounts.isEmpty()&&store.dailySnapshots.isEmpty())tools.addView(textAction("添加账户",()->accountForm(null)),weight());
+            else tools.addView(textAction("回到本月",()->{calendarMonth=YearMonth.from(LocalDate.parse(WealthStore.today()));followToday=true;calendarSelected=null;refreshCalendar(parent);}),weight());
         }
-        parent.addView(tools);space(parent,12);
+        for(boolean percent:new boolean[]{false,true}){
+            TextView option=textAction(percent?"涨跌幅":"金额",()->{
+                if(calendarPercent==percent)return;
+                calendarPercent=percent;
+                getPreferences(0).edit().putBoolean("calendarPercent",percent).apply();
+                refreshCalendar(parent);
+            });
+            option.setPadding(dp(7),0,dp(7),0);
+            option.setSelected(calendarPercent==percent);
+            option.setTextColor(calendarPercent==percent?accent:muted);
+            option.setBackground(calendarPercent==percent?insetShape(pale,10,1,6):selectable());
+            tools.addView(option);
+        }
+        if(!compact)parent.addView(tools);
+        space(parent,4);divider(parent);space(parent,3);
         LinearLayout grid=column();
         LinearLayout weekdays=row();
         for(String label:new String[]{"一","二","三","四","五","六","日"}){TextView day=text(label,12,muted,false);day.setGravity(Gravity.CENTER);weekdays.addView(day,new LinearLayout.LayoutParams(0,dp(32),1));}
         grid.addView(weekdays);
         if(calendarSelected==null||!calendarSelected.startsWith(calendarMonth.toString()))calendarSelected=month.last==null?null:month.last.day;
+        LocalDate todayDate=LocalDate.parse(WealthStore.today());
         int offset=calendarMonth.atDay(1).getDayOfWeek().getValue()-1;
         int rows=(offset+month.days.size()+6)/7;
+        int rowHeight=dp(Math.max(compact?50:59,47*getResources().getConfiguration().fontScale));
         for(int week=0;week<rows;week++){
             LinearLayout weekRow=row();
             for(int weekday=0;weekday<7;weekday++){
                 int index=week*7+weekday-offset;
-                if(index<0||index>=month.days.size()){weekRow.addView(new Space(this),new LinearLayout.LayoutParams(0,dp(68),1));continue;}
+                if(index<0||index>=month.days.size()){weekRow.addView(new Space(this),new LinearLayout.LayoutParams(0,rowHeight,1));continue;}
                 AssetCalendar.Day day=month.days.get(index);
-                boolean selected=day.date.toString().equals(calendarSelected),today=day.date.toString().equals(WealthStore.today());
+                boolean selected=day.date.toString().equals(calendarSelected),today=day.date.equals(todayDate);
                 int color=hidden||!day.comparable()?muted:changeColor(day.delta());
-                LinearLayout cell=column();cell.setGravity(Gravity.CENTER);cell.setPadding(dp(1),dp(7),dp(1),dp(7));
-                cell.setMinimumHeight(dp(Math.max(68,58*getResources().getConfiguration().fontScale)));
-                TextView date=text(String.valueOf(day.date.getDayOfMonth())+(today?"·":""),14,today?accent:day.current==null?muted:ink,selected);date.setGravity(Gravity.CENTER);cell.addView(date);
-                space(cell,7);String value=calendarCellValue(day);TextView change=text(value,11,color,false);change.setGravity(Gravity.CENTER);change.setMaxLines(1);change.setAutoSizeTextTypeUniformWithConfiguration(9,11,1,android.util.TypedValue.COMPLEX_UNIT_SP);cell.addView(change,new LinearLayout.LayoutParams(-1,dp(20)));
+                LinearLayout cell=column();cell.setGravity(Gravity.CENTER);cell.setPadding(0,dp(3),0,dp(3));
+                cell.setMinimumHeight(rowHeight);
+                TextView date=text(String.valueOf(day.date.getDayOfMonth()),sketch.seal?17:15,ink,selected||today);
+                date.setGravity(Gravity.CENTER);cell.addView(date);
+                space(cell,3);
+                String value=day.current==null&&day.date.isAfter(todayDate)?"":calendarCellValue(day);
+                TextView change=text(value,11,color,false);change.setGravity(Gravity.CENTER);fit(change,8,11);
+                cell.addView(change,new LinearLayout.LayoutParams(-1,dp(Math.max(16,15*getResources().getConfiguration().fontScale))));
                 cell.setSelected(selected);cell.setFocusable(true);cell.setContentDescription(day.date+"，"+(hidden?"金额已隐藏":day.comparable()?"资产变化 "+money.signed(day.delta())+"，"+changePercent(day.previous.totalFen(),day.current.totalFen()):day.gap()?"记录有间隔，点击查看":day.current==null?"无记录":"首条记录"));
-                Runnable updateSelection=()->calendarSelection(cell,date,day);selectionUpdates.add(updateSelection);updateSelection.run();
+                Runnable updateSelection=()->calendarSelection(cell,date,change,day);selectionUpdates.add(updateSelection);updateSelection.run();
                 cell.setOnClickListener(v->{if(day.date.toString().equals(calendarSelected))return;calendarSelected=day.date.toString();followToday=calendarSelected.equals(WealthStore.today());for(Runnable update:selectionUpdates)update.run();dayDetail.setMinimumHeight(Math.max(dayDetail.getMinimumHeight(),dayDetail.getHeight()));dayDetail.removeAllViews();calendarDayDetail(dayDetail,month);});
-                LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-1,1);cp.setMargins(dp(1),dp(2),dp(1),dp(2));weekRow.addView(cell,cp);
+                weekRow.addView(cell,new LinearLayout.LayoutParams(0,-1,1));
             }
             grid.addView(weekRow,new LinearLayout.LayoutParams(-1,-2));
         }
-        HorizontalScrollView calendarScroll=new HorizontalScrollView(this);calendarScroll.setFillViewport(true);calendarScroll.setHorizontalScrollBarEnabled(false);
-        grid.setMinimumWidth(dp(350));calendarScroll.addView(grid,new android.widget.FrameLayout.LayoutParams(-1,-2));parent.addView(calendarScroll);
-        space(parent,22);divider(parent);space(parent,18);
+        int reclaim=parent.getPaddingLeft();
+        LinearLayout.LayoutParams gridParams=new LinearLayout.LayoutParams(-1,-2);
+        gridParams.setMargins(-reclaim,0,-reclaim,0);
+        parent.addView(grid,gridParams);space(parent,compact?6:15);divider(parent);
+        if(compact){
+            LinearLayout result=row();result.setGravity(Gravity.CENTER_VERTICAL);result.setMinimumHeight(dp(48));
+            result.addView(text(month.startsAtBoundary()?"本月变化  ":"期间变化  ",13,ink,false));
+            String delta=!month.comparable()?"—":calendarPercent?
+                    changePercent(month.baseline.totalFen(),month.last.totalFen()):signed(month.delta());
+            TextView figure=number(delta,15,month.comparable()?changeColor(month.delta()):muted);
+            fit(figure,10,15);result.addView(figure,weight());
+            result.addView(text(hidden?"••• / •••":month.rising+" 涨    "+month.falling+" 跌",13,ink,false));
+            parent.addView(result);divider(parent);parent.addView(dayDetail);calendarDayDetail(dayDetail,month);
+            return;
+        }
+        space(parent,16);
         LinearLayout summary=row();String label=month.startsAtBoundary()?"本月资产变化":"有记录期间变化";
         summary.addView(metric(label,month.comparable()?(calendarPercent?changePercent(month.baseline.totalFen(),month.last.totalFen()):signed(month.delta())):"—",hidden||!month.comparable()?ink:changeColor(month.delta())),weight());
         LinearLayout count=column();count.addView(text("上涨 / 下跌天数",12,muted,false));space(count,8);count.addView(number(hidden?"••• / •••":month.rising+" / "+month.falling,20,ink));summary.addView(count,weight());parent.addView(summary);space(parent,10);
@@ -274,15 +858,42 @@ public class MainActivity extends Activity {
             parent.addView(textAction("先看看示例",()->{safe(this::createPreview);render();}));
         }
     }
-    private void calendarSelection(LinearLayout cell,TextView date,AssetCalendar.Day day){
-        boolean selected=day.date.toString().equals(calendarSelected);cell.setSelected(selected);date.setTypeface(hand,selected?Typeface.BOLD:Typeface.NORMAL);
-        if(selected)cell.setBackground(sketch.box(pale,accent,getResources().getDisplayMetrics().density));
-        else if(day.comparable()&&!hidden&&day.delta()!=0){int color=changeColor(day.delta());cell.setBackground(sketch.box(blendColor(surface,color,.09f),blendColor(surface,color,.25f),getResources().getDisplayMetrics().density));}
+    private void calendarSelection(LinearLayout cell,TextView date,TextView change,AssetCalendar.Day day){
+        boolean selected=day.date.toString().equals(calendarSelected);
+        boolean today=day.date.toString().equals(WealthStore.today());
+        boolean valued=day.comparable()&&!hidden&&day.delta()!=0;
+        int color=valued?changeColor(day.delta()):muted;
+        boolean solid=selected&&!sketch.pencil;
+        cell.setSelected(selected);
+        date.setTypeface(sketch.seal?figures:hand,selected||today?Typeface.BOLD:Typeface.NORMAL);
+        date.setTextColor(solid?sketch.onAccent:today?accent:valued?color:day.current==null?muted:ink);
+        change.setTextColor(solid?sketch.onAccent:color);
+        if(solid)cell.setBackground(insetShape(accent,9,1,1));
+        else if(selected)cell.setBackground(sketch.box(pale,accent,density()));
+        else if(valued)cell.setBackground(insetShape(blendColor(bg,color,night?.15f:.076f),9,1,1));
+        else if(today)cell.setBackground(sketch.box(bg,accent,density()));
         else cell.setBackground(selectable());
     }
     private void calendarDayDetail(LinearLayout target,AssetCalendar.Month month){
         AssetCalendar.Day selected=null;for(AssetCalendar.Day day:month.days)if(day.date.toString().equals(calendarSelected))selected=day;
-        if(selected!=null&&selected.current!=null)dailyRow(target,selected.current);
+        if(selected!=null&&selected.current!=null&&onOverview()&&sketch.seal){
+            WealthStore.DailySnapshot snapshot=selected.current;
+            LinearLayout row=row();row.setGravity(Gravity.CENTER_VERTICAL);row.setMinimumHeight(dp(72));
+            LinearLayout left=column();
+            left.addView(text(selected.date.format(DateTimeFormatter.ofPattern("M 月 d 日",Locale.CHINA)),16,ink,true));
+            space(left,4);
+            left.addView(text(snapshot.recoveredAt>0?"已补记":selected.gap()?"记录有间隔":pendingValuation(snapshot)?"估值待核对":"当日记录",12,muted,false));
+            row.addView(left,weight());
+            LinearLayout right=column();
+            TextView balance=number(amount(snapshot.totalFen()),18,ink);balance.setGravity(Gravity.END);fit(balance,10,18);
+            right.addView(balance);space(right,4);
+            TextView delta=number(selected.comparable()?signed(selected.delta()):"—",13,changeColor(selected.delta()));
+            delta.setGravity(Gravity.END);fit(delta,10,13);right.addView(delta);
+            row.addView(right,new LinearLayout.LayoutParams(0,-2,1.25f));
+            row.addView(new Icon(this,"chevronRight",muted),new LinearLayout.LayoutParams(dp(18),dp(18)));
+            row.setOnClickListener(v->snapshotInfo(snapshot));row.setBackground(selectable());target.addView(row);divider(target);
+        }
+        else if(selected!=null&&selected.current!=null)dailyRow(target,selected.current);
         else target.addView(text(selected==null?"选择日期，查看资产变化与来源。":selected.date+" · 没有资产记录",13,muted,false));
     }
     private String calendarCellValue(AssetCalendar.Day day){
@@ -290,20 +901,28 @@ public class MainActivity extends Activity {
         if(day.current==null)return "—";
         if(day.gap())return "间隔";
         if(!day.comparable())return "首记";
-        if(calendarPercent)return changePercent(day.previous.totalFen(),day.current.totalFen());
+        if(calendarPercent){
+            String rate=changePercent(day.previous.totalFen(),day.current.totalFen());
+            if(!"—".equals(rate)&&(rate.length()>6||getResources().getConfiguration().fontScale>1.15f)){
+                double value=100d*day.delta()/day.previous.totalFen();
+                if(Math.abs(value)>=1000)return value>0?">999%":"<−999%";
+                if(Math.abs(value)>=.1)return String.format(Locale.CHINA,Math.abs(value)>=100?"%+.0f%%":"%+.1f%%",value);
+            }
+            return rate;
+        }
         double value=Double.parseDouble(money.amount(day.delta()).replace(",",""));
         double absolute=Math.abs(value);String sign=value>0?"+":value<0?"−":"";
         if(absolute>=100000000)return sign+String.format(Locale.CHINA,"%.1f亿",absolute/100000000);
         if(absolute>=10000)return sign+String.format(Locale.CHINA,"%.1f万",absolute/10000);
-        if(absolute>=1000)return sign+String.format(Locale.CHINA,"%.0f",absolute);
+        if(absolute>=1000||absolute==Math.rint(absolute)||(absolute>=100&&getResources().getConfiguration().fontScale>1.15f))return sign+String.format(Locale.CHINA,"%.0f",absolute);
         return sign+String.format(Locale.CHINA,"%.2f",absolute);
     }
     private int blendColor(int base,int tint,float amount){return Color.rgb(Math.round(Color.red(base)*(1-amount)+Color.red(tint)*amount),Math.round(Color.green(base)*(1-amount)+Color.green(tint)*amount),Math.round(Color.blue(base)*(1-amount)+Color.blue(tint)*amount));}
     private void calendarInfo(){new HandDialogBuilder().setTitle("日历统计口径").setMessage("日历记录的是总资产变化，包含资金进出、余额与持仓调整、行情变化，不是投资收益率。\n\n单日金额 = 当日资产 − 前日资产；涨跌幅以前日资产为基准，前日为零时显示 —。只有相邻两天均有记录，才计入上涨、下跌或持平天数。近 90 天内有余额或完整历史行情依据的缺口会自动补记。其余日期保留间隔，可点击查看较上次记录的差额。\n\n月度变化优先以上月最后一天为基准；没有该日记录时，使用本月第一条记录，并标注实际比较日期。百分比由区间首尾资产计算，不累加每日涨跌幅。\n\n格内金额为简写，点击日期可查看精确金额。美元按当前选定汇率换算。日期按北京时间。").setPositiveButton("知道了",null).show();}
 
     private void rangeSelector(){
-        LinearLayout control=row();control.setPadding(dp(4),dp(4),dp(4),dp(4));control.setBackground(shape(surface,14));String[] labels={"近 7 天","近 30 天","全部"};int[] days={7,30,0};
-        for(int i=0;i<days.length;i++){final int range=days[i];boolean chosen=statisticsDays==range;TextView option=text(labels[i],13,chosen?accent:muted,chosen);option.setGravity(Gravity.CENTER);option.setMinimumHeight(dp(48));option.setBackground(chosen?shape(pale,10):selectable());option.setContentDescription(labels[i]);option.setSelected(chosen);option.setFocusable(true);option.setOnClickListener(v->{statisticsDays=range;render();});control.addView(option,new LinearLayout.LayoutParams(0,-2,1));}body.addView(control);
+        LinearLayout control=row();control.setPadding(dp(4),dp(4),dp(4),dp(4));control.setBackground(shape(surface,14));String[] labels={"近 7 天","近 30 天","近 90 天","全部"};int[] days={7,30,90,0};
+        for(int i=0;i<days.length;i++){final int range=days[i];boolean chosen=statisticsDays==range;TextView option=text(labels[i],13,chosen?accent:muted,chosen);option.setGravity(Gravity.CENTER);option.setMinimumHeight(dp(48));option.setBackground(chosen?shape(pale,10):selectable());option.setContentDescription(labels[i]);option.setSelected(chosen);option.setFocusable(true);option.setOnClickListener(v->{if(statisticsDays==range)return;statisticsDays=range;render();});control.addView(option,new LinearLayout.LayoutParams(0,-2,1));}body.addView(control);
     }
     private List<WealthStore.DailySnapshot> historyInRange(int days){
         List<WealthStore.DailySnapshot> result=new ArrayList<>();String start=days==0?"":LocalDate.parse(WealthStore.today()).minusDays(days-1).toString();for(WealthStore.DailySnapshot value:store.dailySnapshots)if(start.isEmpty()||value.day.compareTo(start)>=0)result.add(value);return result;
@@ -337,14 +956,15 @@ public class MainActivity extends Activity {
         if(distributionMode==0){AssetSankey allocation=AssetSankey.build(store.accounts,store.holdings);for(int k=0;k<AssetSankey.CATEGORY_NAMES.length;k++)if(allocation.categoryValue(k)>0)slices.add(new WealthCharts.Slice(AssetSankey.CATEGORY_NAMES[k],allocation.categoryValue(k),colors[k%colors.length]));}
         else if(distributionMode==1){for(WealthStore.Account account:store.accounts){long value=store.accountTotal(account);if(value>0)slices.add(new WealthCharts.Slice(account.name,value,colors[slices.size()%colors.length]));}}
         else {java.util.LinkedHashMap<String,Long> values=new java.util.LinkedHashMap<>();java.util.Map<String,String> names=new java.util.HashMap<>();for(WealthStore.Holding h:store.holdings){values.put(h.code,values.getOrDefault(h.code,0L)+WealthStore.holdingValue(h));names.put(h.code,h.name==null||h.name.isEmpty()?h.code:h.name);}for(String code:values.keySet())if(values.get(code)>0)slices.add(new WealthCharts.Slice(names.get(code),values.get(code),colors[slices.size()%colors.length]));if(store.totalCash()>0)slices.add(new WealthCharts.Slice("现金余额",store.totalCash(),colors[slices.size()%colors.length]));}
-        java.util.Collections.sort(slices,(a,b)->Long.compare(b.valueFen,a.valueFen));
-        LinearLayout panel=row();panel.setGravity(Gravity.CENTER_VERTICAL);panel.setPadding(dp(14),dp(16),dp(14),dp(16));panel.setBackground(shape(surface,14));
+        if(!hidden)java.util.Collections.sort(slices,(a,b)->Long.compare(b.valueFen,a.valueFen));
+        boolean stacked=getResources().getConfiguration().screenWidthDp<376||getResources().getConfiguration().fontScale>1.15f;
+        LinearLayout panel=stacked?column():row();panel.setGravity(Gravity.CENTER);panel.setPadding(dp(12),dp(14),dp(12),dp(14));panel.setBackground(shape(surface,14));
         WealthCharts.DonutView chart=new WealthCharts.DonutView(this,slices,figures,ink,muted,line,hidden);panel.addView(chart,new LinearLayout.LayoutParams(dp(142),dp(168)));
         LinearLayout legend=column();legend.setPadding(dp(14),0,0,0);long total=store.totalAssets();
         if(slices.isEmpty())legend.addView(text("账户余额为零时，\n暂不绘制占比。",12,muted,false));
         for(int i=0;i<slices.size();i++){final int index=i;WealthCharts.Slice slice=slices.get(i);LinearLayout item=column();item.setMinimumHeight(dp(48));item.setPadding(0,dp(3),0,dp(3));LinearLayout title=row();title.setGravity(Gravity.CENTER_VERTICAL);View dot=new View(this);dot.setBackground(shape(slice.color,4));title.addView(dot,new LinearLayout.LayoutParams(dp(6),dp(6)));TextView name=text(slice.label,11,ink,false);name.setPadding(dp(6),0,0,0);title.addView(name,weight());TextView pct=number(hidden?"•••":String.format(Locale.CHINA,"%.1f%%",100d*slice.valueFen/total),11,muted);title.addView(pct);item.addView(title);TextView number=number(amount(slice.valueFen),13,ink);number.setPadding(dp(12),dp(5),0,0);item.addView(number);item.setContentDescription(slice.label+"，"+(hidden?"金额已隐藏":amount(slice.valueFen)));item.setFocusable(true);item.setBackground(selectable());item.setOnClickListener(v->chart.setSelectedIndex(index));legend.addView(item);}
-        panel.addView(legend,weight());parent.addView(panel);
-        if(!slices.isEmpty()&&total>0){space(parent,16);LinearLayout insight=row();insight.addView(metric("最大占比 · "+slices.get(0).label,hidden?"•••":String.format(Locale.CHINA,"%.1f%%",100d*slices.get(0).valueFen/total),ink),weight());insight.addView(metric("现金占比",hidden?"•••":String.format(Locale.CHINA,"%.1f%%",100d*store.totalCash()/total),ink),weight());parent.addView(insight);}
+        panel.addView(legend,stacked?new LinearLayout.LayoutParams(-1,-2):weight());parent.addView(panel);
+        if(!slices.isEmpty()&&total>0){space(parent,16);LinearLayout insight=row();insight.addView(metric(hidden?"最大占比":"最大占比 · "+slices.get(0).label,hidden?"•••":String.format(Locale.CHINA,"%.1f%%",100d*slices.get(0).valueFen/total),ink),weight());insight.addView(metric("现金占比",hidden?"•••":String.format(Locale.CHINA,"%.1f%%",100d*store.totalCash()/total),ink),weight());parent.addView(insight);}
     }
     private void sankey(){
         sankeyPath.clear();
@@ -352,8 +972,16 @@ public class MainActivity extends Activity {
         LinearLayout modes=row();for(int i=0;i<2;i++){final boolean accounts=i==1;TextView option=text(accounts?"按账户":"按类别",14,sankeyByAccount==accounts?accent:muted,true);option.setGravity(Gravity.CENTER);option.setMinimumHeight(dp(48));option.setSelected(sankeyByAccount==accounts);option.setBackground(sankeyByAccount==accounts?shape(pale,10):selectable());option.setFocusable(true);option.setOnClickListener(v->{if(sankeyByAccount==accounts)return;sankeyByAccount=accounts;refreshSelection=null;sankeyExpanded=false;refreshSankeyScroll=0;getPreferences(0).edit().putBoolean("sankeyByAccount",accounts).apply();render();});modes.addView(option,new LinearLayout.LayoutParams(0,-2,1));}body.addView(modes);
         space(body,12);
         MultiLayerSankeyView chart=new MultiLayerSankeyView(this,data,money,figures,hidden,sankeyByAccount);
-        currentSankey=chart;HorizontalScrollView canvas=new HorizontalScrollView(this);sankeyCanvas=canvas;canvas.setFillViewport(true);canvas.setHorizontalScrollBarEnabled(true);canvas.addView(chart,new android.widget.FrameLayout.LayoutParams(sankeyExpanded?chart.detailWidth():-1,chart.desiredHeight()));
-        LinearLayout tools=row();TextView zoom=textAction(sankeyExpanded?"适合屏幕":"放大细看 ↔",()->{});zoom.setOnClickListener(v->{sankeyExpanded=!sankeyExpanded;chart.setLayoutParams(new android.widget.FrameLayout.LayoutParams(sankeyExpanded?chart.detailWidth():-1,chart.desiredHeight()));canvas.scrollTo(0,0);zoom.setText(sankeyExpanded?"适合屏幕":"放大细看 ↔");});tools.addView(zoom);body.addView(tools);body.addView(canvas);space(body,12);
+        currentSankey=chart;HorizontalScrollView canvas=new HorizontalScrollView(this);sankeyCanvas=canvas;canvas.setFillViewport(true);canvas.setHorizontalScrollBarEnabled(true);canvas.addView(chart,new android.widget.FrameLayout.LayoutParams(sankeyExpanded?chart.detailWidth():-1,ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout tools=row();
+        TextView zoom=textAction(sankeyExpanded?"适合屏幕":"放大细看",()->{});
+        zoom.setOnClickListener(v->{
+            sankeyExpanded=!sankeyExpanded;
+            chart.setLayoutParams(new FrameLayout.LayoutParams(sankeyExpanded?chart.detailWidth():-1,ViewGroup.LayoutParams.WRAP_CONTENT));
+            canvas.scrollTo(0,0);
+            zoom.setText(sankeyExpanded?"适合屏幕":"放大细看");
+        });
+        tools.addView(zoom);body.addView(tools);body.addView(canvas);space(body,12);
         body.addView(number("总资产  "+amount(data.value)+" "+money.code(),20,ink));space(body,12);LinearLayout detail=column();body.addView(detail);
         chart.setListener(node->{detail.removeAllViews();if(node==null){return;}detail.addView(text(node.name,18,ink,true));detail.addView(number(amount(node.value)+" "+money.code(),24,ink));detail.addView(text(hidden?"比例已隐藏":"占总资产 "+AssetTree.share(node.value,data.value),12,muted,false));detail.addView(textAction("清除选择",chart::clearSelection));});
         chart.selectKey(refreshSelection);refreshSelection=null;int scroll=refreshSankeyScroll;refreshSankeyScroll=0;canvas.post(()->canvas.scrollTo(scroll,0));
@@ -431,26 +1059,51 @@ public class MainActivity extends Activity {
         LinearLayout r=row();r.setGravity(Gravity.BOTTOM);r.setPadding(0,dp(9),0,0);TextView money=number(amount(value),46,ink);String v=amount(value);int decimal=v.lastIndexOf('.');if(decimal>=0){SpannableString styled=new SpannableString(v);styled.setSpan(new RelativeSizeSpan(.56f),decimal,v.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);money.setText(styled);}money.setMaxLines(1);money.setAutoSizeTextTypeUniformWithConfiguration(22,46,1,android.util.TypedValue.COMPLEX_UNIT_SP);r.addView(money,weight());TextView currency=text(this.money.code(),11,muted,false);currency.setPadding(dp(10),0,0,dp(9));r.addView(currency);body.addView(r);
     }
     private void marketMetrics(){
-        LinearLayout panel=row();panel.setPadding(dp(18),dp(18),dp(10),dp(18));panel.setBackground(shape(surface,14));
+        LinearLayout panel=row();panel.setPadding(dp(14),dp(13),dp(8),dp(13));
+        panel.setBackground(shape(sketch.look==SketchStyle.Look.MOON||sketch.pencil?surface:blendColor(bg,accent,night?.08f:.06f),14));
         panel.addView(metric("行情变动合计",signed(store.dailyChange()),changeColor(store.dailyChange())),weight());panel.addView(metric("持仓浮盈",signed(store.totalProfit()),changeColor(store.totalProfit())),weight());body.addView(panel);
     }
-    private void accountGroups(){
-        for(String kind:new String[]{"securities","crypto","bank","cash"}){
-            List<WealthStore.Account> group=new ArrayList<>();long sum=0;for(WealthStore.Account a:store.accounts)if(kind.equals(a.kind)){group.add(a);sum+=store.accountTotal(a);}if(group.isEmpty())continue;
-            section(kindName(kind),amount(sum),null);for(WealthStore.Account a:group)accountRow(a);
-        }
-    }
-    private void accountRow(WealthStore.Account a){
-        LinearLayout r=row();r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(0,dp(16),0,dp(16));
-        Icon icon=new Icon(this,"auto".equals(a.icon)?("securities".equals(a.kind)?"hold":"crypto".equals(a.kind)?"coin":"bank"):a.icon,"securities".equals(a.kind)?accent:ink);icon.setPadding(dp(8),dp(8),dp(8),dp(8));icon.setBackground(shape(surface,10));r.addView(icon,new LinearLayout.LayoutParams(dp(36),dp(36)));
-        LinearLayout texts=column();texts.setPadding(dp(12),0,dp(6),0);TextView name=text(a.name,15,ink,true);name.setMaxLines(2);texts.addView(name);space(texts,6);texts.addView(text(("securities".equals(a.kind)||"crypto".equals(a.kind))?"现金 + 持仓":kindName(a.kind),11,muted,false));r.addView(texts,weight());
-        TextView balance=number(amount(store.accountTotal(a)),18,ink);balance.setGravity(Gravity.END);balance.setMaxWidth(dp(165));balance.setMaxLines(2);r.addView(balance);r.setMinimumHeight(dp(78));r.setContentDescription(a.name+"，"+(hidden?"金额已隐藏":amount(store.accountTotal(a)))+"，查看账户");r.setOnClickListener(v->{detailId=a.id;render();});r.setBackground(selectable());body.addView(r);divider(body);
+    private void accountRow(WealthStore.Account a,int index){
+        LinearLayout r=row();r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(0,dp(10),0,dp(10));
+        String auto="securities".equals(a.kind)?"hold":"crypto".equals(a.kind)?"coin":"bank".equals(a.kind)?"bank":"wallet";
+        int tint=accountColor(a,index);
+        boolean strong="securities".equals(a.kind)&&!night&&!sketch.pencil;
+        Icon icon=new Icon(this,"auto".equals(a.icon)?auto:a.icon,strong?sketch.onAccent:night?tint:ink);
+        icon.setPadding(dp(8),dp(8),dp(8),dp(8));
+        icon.setBackground(shape(strong?accent:blendColor(bg,tint,night?.16f:.23f),12));
+        r.addView(icon,new LinearLayout.LayoutParams(dp(37),dp(37)));
+        LinearLayout texts=column();texts.setPadding(dp(12),0,dp(6),0);
+        TextView name=text("crypto".equals(a.kind)?"数字资产":kindName(a.kind),14,ink,true);name.setMaxLines(2);texts.addView(name);space(texts,4);
+        TextView label=text(accountSubtitle(a,name.getText()),12,muted,false);label.setMaxLines(2);label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        texts.addView(label);r.addView(texts,weight());
+        TextView balance=number(amount(store.accountTotal(a)),16,ink);
+        balance.setGravity(Gravity.END);fit(balance,10,sketch.pencil?20:16);r.addView(balance,weight());
+        Icon arrow=new Icon(this,"chevronRight",muted);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(15),dp(15));lp.leftMargin=dp(8);r.addView(arrow,lp);
+        r.setMinimumHeight(dp(62));r.setContentDescription(a.name+"，"+(hidden?"金额已隐藏":amount(store.accountTotal(a)))+"，查看账户");
+        r.setOnClickListener(v->{detailId=a.id;render();});r.setBackground(selectable());body.addView(r);divider(body);
     }
     private void holdings(){
-        body.addView(text("持仓市值",14,muted,false));heroAmount(store.totalMarketValue());space(body,24);marketMetrics();quoteLine();
-        section("我的持仓","添加持仓",()->holdingForm(null,null));
-        if(store.holdings.isEmpty()){space(body,24);empty("从一笔持仓开始","录入股票、ETF 或数字货币，行情变化更新估值。",null,null);}
-        for(WealthStore.Account a:store.accounts){List<WealthStore.Holding> list=holdingList(a.id);if(list.isEmpty())continue;space(body,12);body.addView(text(a.name+" · "+list.size()+" 笔",12,muted,false));for(WealthStore.Holding h:list)holdingRow(h);}
+        body.addView(text("持仓市值 · "+money.code(),14,muted,false));
+        TextView total=number("",39,ink);total.setText(majorAmount(store.totalMarketValue()));
+        total.setTypeface(sketch.pencil||sketch.seal?figures:sketch.headline);
+        fit(total,16,39);space(body,6);body.addView(total);space(body,15);
+        marketMetrics();space(body,8);quoteLine();
+        frontSection("我的持仓","添加持仓",()->holdingForm(null,null));
+        if(store.holdings.isEmpty()){
+            space(body,24);empty("从一笔持仓开始","录入股票、ETF 或数字货币，行情变化更新估值。",null,null);return;
+        }
+        for(WealthStore.Account a:store.accounts){
+            List<WealthStore.Holding> positions=holdingList(a.id);
+            if(positions.isEmpty())continue;
+            space(body,10);
+            LinearLayout account=row();account.setGravity(Gravity.CENTER_VERTICAL);account.setMinimumHeight(dp(48));
+            account.addView(text(a.name,15,ink,true),weight());
+            account.addView(text("可用现金  "+amount(a.cashFen),12,muted,false));
+            account.setOnClickListener(v->{detailId=a.id;render();});account.setBackground(selectable());body.addView(account);
+            positionHead(false);
+            positionList(positions,false);
+        }
     }
     private void holdingRow(WealthStore.Holding h){
         LinearLayout card=column();card.setPadding(0,dp(18),0,dp(18));
@@ -471,21 +1124,7 @@ public class MainActivity extends Activity {
         Button delete=button("删除账户",()->{if(previewGuard())return;new HandDialogBuilder().setTitle("删除“"+a.name+"”？").setMessage("删除后该账户不再计入总资产。有持仓的账户需先移除持仓。已有变更记录保留。").setNegativeButton("取消",null).setPositiveButton("删除",(d,w)->safe(()->{store.deleteAccount(a.id);detailId=null;render();})).show();},false);delete.setTextColor(red);body.addView(delete,new LinearLayout.LayoutParams(-1,dp(52)));
     }
     private void createPreview(){
-        File directory=new File(getCacheDir(),"design-preview");if(!directory.exists()&&!directory.mkdirs())throw new IllegalStateException("暂时无法打开示例");
-        WealthStore sample=new WealthStore(new ContextWrapper(this){@Override public File getFilesDir(){return directory;}});
-        sample.addAccount("招商银行","bank",68000000);
-        WealthStore.Account securities=sample.addAccount("华泰证券","securities",8000000);
-        sample.addAccount("备用资金","cash",12000000);
-        WealthStore.Holding catl=sample.addHolding(securities.id,"sz300750","宁德时代",1000,330000000);catl.lastPriceMicros=364640000;catl.previousCloseMicros=361800000;catl.quoteTime="20261022150000";
-        WealthStore.Holding fund=sample.addHolding(securities.id,"sh510300","沪深300 ETF",10000,4100000);fund.lastPriceMicros=4178000;fund.previousCloseMicros=4152000;fund.quoteTime="20261022150000";
-        WealthStore.Account wallet=sample.addAccount("数字资产钱包","crypto",0,"wallet");
-        WealthStore.Holding btc=sample.addCryptoHolding(wallet.id,"BTC","0.025",450000000000L);btc.lastPriceMicros=530000000000L;btc.previousCloseMicros=535000000000L;btc.quoteTime="20261022150000";
-        WealthStore.Holding eth=sample.addCryptoHolding(wallet.id,"ETH","1.5",14000000000L);eth.lastPriceMicros=15300000000L;eth.previousCloseMicros=15000000000L;eth.quoteTime="20261022150000";
-        sample.applyQuotes(new ArrayList<>(sample.holdings));
-        try{JSONObject data=new JSONObject(sample.exportJson());JSONArray days=new JSONArray();LocalDate end=LocalDate.parse(WealthStore.today());long cash=sample.totalCash(),market=sample.totalMarketValue(),cost=0;for(WealthStore.Holding h:sample.holdings)cost+=WealthStore.holdingCost(h);
-            for(int i=0;i<90;i++){LocalDate day=end.minusDays(89-i);double progress=i/89d;long value=market-Math.round((1-progress)*7900000)+Math.round((Math.sin(i*.51)*420000+Math.sin(i*.17)*700000)*Math.sin(progress*Math.PI));JSONObject point=new JSONObject();point.put("day",day.toString());point.put("recordedAt",i==89?System.currentTimeMillis():day.atTime(18,0).atZone(ZoneId.of("Asia/Shanghai")).toInstant().toEpochMilli());point.put("quoteCorrectedAt",0);point.put("cashFen",cash);point.put("marketFen",value);point.put("costFen",cost);point.put("unquotedCount",0);point.put("oldestQuoteTime",day.format(DateTimeFormatter.BASIC_ISO_DATE)+"150000");point.put("incomeFen",0);point.put("cashAdjustmentFen",0);point.put("holdingAdjustmentFen",0);point.put("observedMarketChangeFen",0);point.put("sourcesKnown",true);days.put(point);}data.put("dailySnapshots",days);sample.importJson(data.toString());
-        }catch(JSONException e){throw new IllegalStateException("示例历史暂时无法显示",e);}
-        store=sample;preview=true;detailId=null;sankeyPage=false;
+        store=PreviewLedger.create(this);preview=true;detailId=null;sankeyPage=false;
     }
     private void exitPreview(){preview=false;store=app.store;detailId=null;sankeyPage=false;sankeyAccountKey=null;sankeyCategory=-1;tab=navOrder()[0];followToday=true;calendarSelected=null;render();}
     private boolean previewGuard(){if(!preview)return false;new HandDialogBuilder().setTitle("正在浏览示例").setMessage("示例只用于体验界面。回到自己的账本后即可添加和管理资产。").setNegativeButton("继续看看",null).setPositiveButton("回到我的账本",(d,w)->exitPreview()).show();return true;}
@@ -576,11 +1215,19 @@ public class MainActivity extends Activity {
         note(f,"仅在两个账户的现金间划转，总资产不变。手续费请另行调整余额。");
         showForm("资金划转",f,"确认划转",()->store.transfer(store.accounts.get(from.getSelectedItemPosition()).id,store.accounts.get(to.getSelectedItemPosition()).id,WealthStore.parseMoney(amount.getText().toString()),memo.getText().toString()));
     }
-    private boolean settingsPage, navigationSettingsPage;
-    private void settings(){settingsPage=true;navigationSettingsPage=false;render();}
+    private boolean settingsPage, navigationSettingsPage, appearancePage;
+    private int overviewDays=30;
+    private String moonAccount;
+    private void settings(){settingsPage=true;navigationSettingsPage=appearancePage=false;render();}
+    private void leaveSettings(){
+        if(appearancePage)appearancePage=false;
+        else if(navigationSettingsPage)navigationSettingsPage=false;
+        else settingsPage=false;
+        render();
+    }
     private void settingsHome(){
         settingsGroup("显示与外观");
-        settingsRow("star","界面风格",sketch.blue?"蓝墨手帐":"彩铅手帐",this::appearance);
+        settingsRow("star","界面风格",sketch.label()+" · "+sketch.look.focus,this::appearance);
         settingsRow("hold","涨跌配色",redGains()?"红涨绿跌":"绿涨红跌",this::changeColorSettings);
         settingsRow("globe","显示币种",money.usd?"美元 USD · 汇率 "+getSharedPreferences("appearance",0).getString("fxDate",""):"人民币 CNY",this::currencySettings);
         settingsRow("overview","底部导航","调整顺序与图标",()->{navigationSettingsPage=true;render();});
@@ -726,21 +1373,72 @@ public class MainActivity extends Activity {
         if(checkingUpdate)return;checkingUpdate=true;Toast.makeText(this,"正在检查更新…",Toast.LENGTH_SHORT).show();
         new Thread(()->{try{String latest=UpdateClient.latest();boolean newer=UpdateClient.isNewer(latest,versionName());handler.post(()->{checkingUpdate=false;if(isFinishing())return;if(newer)new HandDialogBuilder().setTitle("发现新版本 "+latest).setMessage("当前版本 "+versionName()).setPositiveButton("前往下载",(d,w)->openProject(UpdateClient.REPOSITORY+"/releases/latest")).setNegativeButton("稍后",null).show();else message("当前版本 "+versionName()+"，暂无更新。");});}catch(Exception e){handler.post(()->{checkingUpdate=false;if(!isFinishing())message("暂时无法检查更新，请稍后重试。");});}},"gather-update").start();
     }
-    private void appearance(){
-        Dialog dialog=new Dialog(this);LinearLayout panel=form();panel.setPadding(dp(24),dp(24),dp(24),dp(20));panel.setBackground(shape(surface,12));
-        panel.addView(text("界面风格",23,ink,true));space(panel,8);panel.addView(text("同一本手帐，两种用笔。",14,muted,false));space(panel,20);
-        String[] names={"彩铅手帐","蓝墨手帐"},descriptions={"暖纸 · 彩色铅笔 · 自然手写","冷纸 · 蓝色墨水 · 自然手写"};
-        int[][] swatches={{0xFF397EB5,0xFF809A53,0xFFC08B42,0xFF9873B1},{0xFF3679AA,0xFF588DA1,0xFF6B78A4,0xFF428584}};
-        for(int i=0;i<2;i++){final int choice=i;boolean selected=sketch.blue==(i==1);LinearLayout card=column();card.setPadding(dp(16),dp(16),dp(16),dp(16));card.setBackground(shape(selected?pale:surface,12));
-            LinearLayout heading=row();heading.addView(text(names[i],19,ink,true),weight());if(selected)heading.addView(text("使用中",12,accent,false));card.addView(heading);space(card,8);card.addView(text(descriptions[i],12,muted,false));space(card,14);
-            LinearLayout colors=row();for(int color:swatches[i]){View swatch=new View(this);swatch.setBackground(sketch.box(color,color,getResources().getDisplayMetrics().density));LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,dp(10),1);cp.rightMargin=dp(7);colors.addView(swatch,cp);}card.addView(colors);card.setContentDescription(names[i]);card.setFocusable(true);card.setSelected(selected);card.setOnClickListener(v->{getSharedPreferences("appearance",0).edit().putInt("sketch",choice).apply();palette();dialog.dismiss();render();});panel.addView(card);space(panel,14);}
-        panel.addView(textAction("返回",dialog::dismiss));dialog.setContentView(panel);dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));dialog.show();dialog.getWindow().setLayout(getResources().getDisplayMetrics().widthPixels-dp(32),-2);
+    private void appearance(){appearancePage=true;render();}
+
+    private void chooseStyle(int key) {
+        SharedPreferences prefs=getSharedPreferences("appearance",0);
+        if(key==prefs.getInt("sketch",0))return;
+        SketchStyle.save(prefs,key);
+        palette();render();
     }
+
+    private void themeChoices(){
+        SharedPreferences prefs=getSharedPreferences("appearance",0);
+        for(SketchStyle.Look look:SketchStyle.Look.values()){
+            int key=SketchStyle.choice(prefs,look);
+            boolean selected=sketch.look==look;
+            SketchStyle sample=new SketchStyle(this,key);
+            LinearLayout item=row();
+            item.setGravity(Gravity.CENTER_VERTICAL);
+            item.setPadding(dp(12),dp(11),dp(12),dp(11));
+            item.setBackground(selected?sketch.box(pale,accent,density()):selectable());
+            item.addView(new ThemeSwatch(this,sample),new LinearLayout.LayoutParams(dp(91),dp(59)));
+            LinearLayout copy=column();
+            copy.setPadding(dp(16),0,dp(6),0);
+            copy.addView(text(look.name,18,ink,true));space(copy,4);
+            copy.addView(text(look.focus,13,muted,false));
+            item.addView(copy,weight());
+            item.addView(new Icon(this,selected?"checked":"radio",selected?accent:muted),new LinearLayout.LayoutParams(dp(23),dp(23)));
+            item.setFocusable(true);item.setSelected(selected);
+            item.setContentDescription(look.name+"，"+look.focus+(selected?"，使用中":""));
+            item.setOnClickListener(v->chooseStyle(key));
+            body.addView(item);space(body,6);
+        }
+        if(sketch.pencil){
+            space(body,6);divider(body);space(body,12);
+            LinearLayout pens=row();pens.setGravity(Gravity.CENTER_VERTICAL);
+            pens.addView(text("手帐用笔",14,ink,true),weight());
+            for(int i=0;i<2;i++){
+                int key=i;
+                boolean chosen=sketch.blueInk==(i==1);
+                TextView pen=textAction(i==0?"彩色铅笔":"蓝色墨水",()->chooseStyle(key));
+                pen.setSelected(chosen);
+                pen.setTextColor(chosen?accent:muted);
+                if(chosen)pen.setBackground(shape(pale,12));
+                pens.addView(pen);
+            }
+            body.addView(pens);
+        }
+    }
+    private int dialogTheme(){
+        return night?android.R.style.Theme_Material_Dialog_Alert:android.R.style.Theme_Material_Light_Dialog_Alert;
+    }
+
     private class HandDialogBuilder extends AlertDialog.Builder {
-        HandDialogBuilder(){super(MainActivity.this);}
-        @Override public AlertDialog create(){AlertDialog d=super.create();d.setOnShowListener(ignored->{d.getWindow().setBackgroundDrawable(shape(surface,12));styleDialog(d.getWindow().getDecorView());if(d.getListView()!=null)d.getListView().setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener(){public void onChildViewAdded(View p,View c){styleDialog(c);}public void onChildViewRemoved(View p,View c){}});});return d;}
+        HandDialogBuilder(){super(MainActivity.this,MainActivity.this.dialogTheme());}
+        @Override public AlertDialog create(){AlertDialog d=super.create();d.setOnShowListener(ignored->{applySystemBars(d.getWindow());d.getWindow().setBackgroundDrawable(shape(surface,12));styleDialog(d.getWindow().getDecorView());if(d.getListView()!=null)d.getListView().setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener(){public void onChildViewAdded(View p,View c){styleDialog(c);}public void onChildViewRemoved(View p,View c){}});});return d;}
     }
-    private void styleDialog(View v){if(v instanceof TextView){TextView t=(TextView)v;t.setTypeface(hand);t.setTextColor(v instanceof Button?accent:ink);}if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++)styleDialog(g.getChildAt(i));}}
+    private void styleDialog(View v){
+        if(v instanceof TextView){
+            TextView t=(TextView)v;
+            t.setTypeface(hand,t.getTypeface()!=null&&t.getTypeface().isBold()&&!sketch.pencil?Typeface.BOLD:Typeface.NORMAL);
+            t.setTextColor(v instanceof Button?accent:ink);
+            if(t instanceof CheckedTextView)((CheckedTextView)t).setCheckMarkTintList(ColorStateList.valueOf(accent));
+        }
+        if(v instanceof ViewGroup){
+            ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++)styleDialog(g.getChildAt(i));
+        }
+    }
     private void history(){
         LinearLayout list=form();if(store.entries.isEmpty())list.addView(text("还没有变更记录。",15,muted,false));
         int count=0;for(WealthStore.Entry e:store.entries){if(count++>=100)break;list.addView(text(e.title,16,ink,true));list.addView(text(dateTime(e.time)+" · "+(hidden?"金额已隐藏":e.detail),12,muted,false));space(list,8);divider(list);space(list,14);}
@@ -751,7 +1449,14 @@ public class MainActivity extends Activity {
     }
     private void backupChanged(){
         if(app.backup.busy()){
-            if(backupProgress==null){backupProgress=new ProgressDialog(this);backupProgress.setMessage("正在处理备份…");backupProgress.setCancelable(false);backupProgress.show();}
+            if(backupProgress==null){
+                LinearLayout panel=form();panel.setOrientation(LinearLayout.HORIZONTAL);panel.setGravity(Gravity.CENTER_VERTICAL);
+                panel.setPadding(dp(24),dp(24),dp(24),dp(24));
+                ProgressBar progress=new ProgressBar(this);progress.setIndeterminateTintList(ColorStateList.valueOf(accent));
+                panel.addView(progress,new LinearLayout.LayoutParams(dp(30),dp(30)));
+                panel.addView(text("    正在处理备份…",16,ink,false),weight());
+                backupProgress=new HandDialogBuilder().setView(panel).setCancelable(false).show();
+            }
             return;
         }
         if(backupProgress!=null){backupProgress.dismiss();backupProgress=null;}
@@ -800,12 +1505,25 @@ public class MainActivity extends Activity {
         return value;
     }
     private void quoteLine(){
-        LinearLayout r=row();r.setGravity(Gravity.CENTER_VERTICAL);quoteLabel=text(quoteText(),10,muted,false);r.addView(quoteLabel,weight());body.addView(r);
+        LinearLayout r=row();r.setGravity(Gravity.CENTER_VERTICAL);quoteLabel=text(quoteText(),12,muted,false);r.addView(quoteLabel,weight());body.addView(r);
     }
     private void navigation(){
-        divider(navigationHost);LinearLayout nav=row();nav.setPadding(dp(8),dp(5),dp(8),dp(4));nav.setBackgroundColor(surface);
+        if(!wide)divider(navigationHost);
+        LinearLayout nav=wide?column():row();
+        nav.setPadding(dp(8),dp(5),dp(8),dp(4));nav.setBackgroundColor(wide?surface:bg);
+        nav.setGravity(Gravity.CENTER);
         int[] pages=navOrder();
-        for(int i=0;i<4;i++){final int index=pages[i];boolean active=tab==index;LinearLayout item=column();item.setGravity(Gravity.CENTER);FrameLayout capsule=new FrameLayout(this);capsule.setBackground(active?shape(pale,16):new ColorDrawable(Color.TRANSPARENT));Icon icon=new Icon(this,navIcon(index),active?accent:muted);FrameLayout.LayoutParams ip=new FrameLayout.LayoutParams(dp(22),dp(22),Gravity.CENTER);capsule.addView(icon,ip);item.addView(capsule,new LinearLayout.LayoutParams(dp(56),dp(32)));TextView label=text(NavigationLayout.label(index),11,active?accent:muted,false);label.setGravity(Gravity.CENTER);label.setPadding(0,dp(5),0,0);item.addView(label);item.setBackground(selectable());item.setContentDescription(NavigationLayout.label(index));item.setFocusable(true);item.setSelected(active);item.setOnClickListener(v->{if(tab==index&&detailId==null&&!sankeyPage)return;tab=index;detailId=null;sankeyPage=false;render();});nav.addView(item,new LinearLayout.LayoutParams(0,dp(64),1));}navigationHost.addView(nav);
+        for(int i=0;i<4;i++){final int index=pages[i];boolean active=tab==index;LinearLayout item=column();item.setGravity(Gravity.CENTER);FrameLayout capsule=new FrameLayout(this);capsule.setBackground(active&&!sketch.seal?shape(pale,16):new ColorDrawable(Color.TRANSPARENT));Icon icon=new Icon(this,navIcon(index),active?accent:muted);FrameLayout.LayoutParams ip=new FrameLayout.LayoutParams(dp(22),dp(22),Gravity.CENTER);capsule.addView(icon,ip);
+            if(active&&sketch.seal){
+                View underline=new View(this);underline.setBackgroundColor(accent);
+                capsule.addView(underline,new FrameLayout.LayoutParams(dp(30),dp(2),Gravity.TOP|Gravity.CENTER_HORIZONTAL));
+            }
+            item.addView(capsule,new LinearLayout.LayoutParams(dp(52),dp(30)));TextView label=text(NavigationLayout.label(index),12,active?accent:muted,active);label.setGravity(Gravity.CENTER);label.setPadding(0,dp(5),0,0);item.addView(label);item.setBackground(selectable());item.setContentDescription(NavigationLayout.label(index));item.setFocusable(true);item.setSelected(active);item.setOnClickListener(v->{if(tab==index&&detailId==null&&!sankeyPage)return;tab=index;detailId=null;sankeyPage=false;render();});nav.addView(item,wide?new LinearLayout.LayoutParams(dp(76),dp(78)):new LinearLayout.LayoutParams(0,dp(64),1));
+        }
+        if(wide){
+            ScrollView rail=new ScrollView(this);rail.setFillViewport(true);rail.setVerticalScrollBarEnabled(false);rail.addView(nav);
+            navigationHost.addView(rail,new LinearLayout.LayoutParams(dp(92),-1));
+        }else navigationHost.addView(nav);
     }
 
     private void scheduleQuotes(){
@@ -813,15 +1531,27 @@ public class MainActivity extends Activity {
         if(app.schedulingFailed)Toast.makeText(this,"部分后台任务未能安排，可在设置中检查",Toast.LENGTH_LONG).show();
     }
     private void showForm(String title,LinearLayout form,String action,Runnable submit){
-        editing=true;Dialog dialog=new Dialog(this);LinearLayout sheet=column();sheet.setBackground(shape(surface,24));
+        editing=true;
+        Dialog dialog=new Dialog(this,night?android.R.style.Theme_Material_Dialog_NoActionBar:android.R.style.Theme_Material_Light_Dialog_NoActionBar);
+        LinearLayout sheet=column();sheet.setBackground(shape(surface,24));
         LinearLayout top=row();top.setPadding(dp(24),dp(12),dp(12),0);top.setGravity(Gravity.CENTER_VERTICAL);top.addView(text(title,20,ink,true),weight());top.addView(iconButton("close","取消",dialog::dismiss));sheet.addView(top);
         ScrollView sc=new ScrollView(this);sc.setFillViewport(false);sc.addView(form);sheet.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout footer=column();footer.setPadding(dp(24),dp(12),dp(24),dp(24));primary(footer,action,()->{try{submit.run();dialog.dismiss();render();}catch(Exception e){message(e.getMessage()==null?"未能保存，请检查输入":e.getMessage());}},true);sheet.addView(footer);
-        dialog.setContentView(sheet);dialog.setOnDismissListener(d->{editing=false;syncVisibleDay();});Window window=dialog.getWindow();window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));window.setGravity(Gravity.BOTTOM);window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);WindowManager.LayoutParams attrs=window.getAttributes();attrs.dimAmount=.24f;window.setAttributes(attrs);dialog.show();form.measure(View.MeasureSpec.makeMeasureSpec(getResources().getDisplayMetrics().widthPixels,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+        dialog.setContentView(sheet);
+        dialog.setOnDismissListener(d->{editing=false;syncVisibleDay();});
+        Window window=dialog.getWindow();
+        window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        window.setGravity(Gravity.BOTTOM);
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        window.setDimAmount(.60f);
+        dialog.show();
+        int sheetWidth=Math.min(dp(580),getResources().getDisplayMetrics().widthPixels);
+        form.measure(View.MeasureSpec.makeMeasureSpec(sheetWidth,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
         final int desiredHeight=Math.min(form.getMeasuredHeight()+dp(148),(int)(getResources().getDisplayMetrics().heightPixels*.86));
-        window.setLayout(-1,desiredHeight);window.setNavigationBarColor(surface);
-        sheet.getViewTreeObserver().addOnGlobalLayoutListener(()->{Rect visible=new Rect();window.getDecorView().getWindowVisibleDisplayFrame(visible);int available=visible.height();if(available>dp(200)){int target=Math.min(desiredHeight,available);if(window.getAttributes().height!=target)window.setLayout(-1,target);}});
-        window.getDecorView().setSystemUiVisibility(night?0:View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        window.setLayout(sheetWidth,desiredHeight);window.setNavigationBarColor(surface);
+        sheet.getViewTreeObserver().addOnGlobalLayoutListener(()->{Rect visible=new Rect();window.getDecorView().getWindowVisibleDisplayFrame(visible);int available=visible.height();if(available>dp(200)){int target=Math.min(desiredHeight,available);if(window.getAttributes().height!=target)window.setLayout(sheetWidth,target);}});
+        applySystemBars(window);
     }
 
     private void safe(Runnable action){try{action.run();}catch(Exception e){message(e.getMessage()==null?"操作未完成，请重试":e.getMessage());}}
@@ -829,32 +1559,49 @@ public class MainActivity extends Activity {
     private void empty(String title,String description,String action,Runnable run){body.addView(text(title,26,ink,false));space(body,13);body.addView(text(description,15,muted,false));if(action!=null){space(body,23);primary(body,action,run,true);}}
     private void section(String title,String action,Runnable run){space(body,24);LinearLayout r=row();r.setGravity(Gravity.CENTER_VERTICAL);r.addView(text(title,17,ink,true),weight());if(action!=null){TextView a=text(action,13,run==null?muted:accent,false);a.setGravity(Gravity.CENTER_VERTICAL|Gravity.END);a.setMinimumHeight(dp(48));a.setMinWidth(dp(48));if(run!=null){a.setPadding(dp(15),0,0,0);a.setOnClickListener(v->run.run());a.setBackground(selectable());}r.addView(a);}body.addView(r);space(body,4);}
     private void primary(LinearLayout p,String text,Runnable action,boolean filled){p.addView(button(text,action,filled),new LinearLayout.LayoutParams(-1,dp(52)));}
-    private Button button(String value,Runnable action,boolean filled){Button b=new Button(this);b.setText(value);b.setTextSize(14);b.setAllCaps(false);b.setTextColor(ink);b.setTypeface(hand);b.setBackground(new RippleDrawable(ColorStateList.valueOf(night?0x227777FF:0x22315CFF),shape(filled?pale:surface,12),null));b.setStateListAnimator(null);b.setElevation(0);b.setMinHeight(dp(52));b.setPadding(dp(12),dp(10),dp(12),dp(10));b.setOnClickListener(v->action.run());return b;}
+    private Button button(String value,Runnable action,boolean filled){Button b=new Button(this);b.setText(value);b.setTextSize(14);b.setAllCaps(false);b.setTextColor(filled&&!sketch.pencil?sketch.onAccent:ink);b.setTypeface(hand,sketch.pencil?Typeface.NORMAL:Typeface.BOLD);b.setBackground(new RippleDrawable(ColorStateList.valueOf((accent&0xffffff)|0x22000000),filled?shape(sketch.pencil?pale:accent,12):sketch.box(surface,line,density()),null));b.setStateListAnimator(null);b.setElevation(0);b.setMinHeight(dp(52));b.setPadding(dp(12),dp(10),dp(12),dp(10));b.setOnClickListener(v->action.run());return b;}
     private TextView textAction(String value,Runnable action){TextView t=text(value,13,accent,true);t.setGravity(Gravity.CENTER);t.setPadding(dp(12),0,dp(12),0);t.setMinimumHeight(dp(48));t.setMinWidth(dp(48));t.setBackground(selectable());t.setOnClickListener(v->action.run());t.setFocusable(true);return t;}
     private TextView number(String value,float size,int color){TextView t=text(value,size,color,false);t.setTypeface(figures);t.setFontFeatureSettings("tnum");return t;}
 
-    private View iconButton(String icon,String description,Runnable action){Icon view=new Icon(this,icon,muted);view.setContentDescription(description);view.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));view.setPadding(dp(13),dp(13),dp(13),dp(13));view.setBackground(selectable());view.setOnClickListener(v->action.run());view.setFocusable(true);return view;}
-    private LinearLayout metric(String label,String value,int color){LinearLayout col=column();col.addView(text(label,12,muted,false));TextView v=number(value,20,color);v.setMaxLines(2);v.setPadding(0,dp(8),dp(6),0);col.addView(v);return col;}
+    private View iconButton(String icon,String description,Runnable action){return iconButton(icon,description,muted,action);}
+    private View iconButton(String icon,String description,int color,Runnable action){Icon view=new Icon(this,icon,color);view.setContentDescription(description);view.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));view.setPadding(dp(13),dp(13),dp(13),dp(13));view.setBackground(selectable());view.setOnClickListener(v->action.run());view.setFocusable(true);return view;}
+    private LinearLayout metric(String label,String value,int color){LinearLayout col=column();col.addView(text(label,12,muted,false));TextView v=number(value,20,color);fit(v,11,20);v.setPadding(0,dp(8),dp(6),0);col.addView(v);return col;}
     private void addInfo(LinearLayout f,String label,String value){LinearLayout r=row();r.setPadding(0,dp(9),0,dp(9));r.addView(text(label,14,muted,false),weight());r.addView(text(value,15,ink,true));f.addView(r);}
-    private EditText input(LinearLayout f,String title,String value,String hint,boolean number){label(f,title);EditText e=new EditText(this);e.setTextSize(16);e.setTextColor(ink);e.setHintTextColor(muted);e.setText(value);e.setHint(hint);e.setSingleLine(true);e.setInputType(number?InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL:InputType.TYPE_CLASS_TEXT);e.setPadding(dp(14),dp(12),dp(14),dp(12));e.setBackground(shape(bg,10));e.setMinimumHeight(dp(50));e.setTypeface(hand);e.setSelectAllOnFocus(true);e.setContentDescription(title);f.addView(e,new LinearLayout.LayoutParams(-1,-2));return e;}
-    private Spinner spinner(String[] items){Spinner spinner=new Spinner(this);ArrayAdapter<String> adapter=new ArrayAdapter<String>(this,android.R.layout.simple_spinner_item,items){@Override public View getView(int position,View convert,android.view.ViewGroup parent){TextView v=(TextView)super.getView(position,convert,parent);v.setTypeface(hand);v.setTextColor(ink);v.setTextSize(16);v.setPadding(dp(12),dp(12),dp(10),dp(12));return v;}@Override public View getDropDownView(int position,View convert,android.view.ViewGroup parent){TextView v=(TextView)super.getDropDownView(position,convert,parent);v.setTypeface(hand);v.setTextColor(ink);v.setBackgroundColor(surface);return v;}};adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);spinner.setAdapter(adapter);spinner.setMinimumHeight(dp(50));spinner.setBackground(shape(bg,10));return spinner;}
+    private EditText input(LinearLayout f,String title,String value,String hint,boolean number){label(f,title);EditText e=new EditText(this);e.setTextSize(16);e.setTextColor(ink);e.setHintTextColor(muted);e.setText(value);e.setHint(hint);e.setSingleLine(true);e.setInputType(number?InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL:InputType.TYPE_CLASS_TEXT);e.setPadding(dp(14),dp(12),dp(14),dp(12));e.setBackground(sketch.box(bg,line,density()));e.setHighlightColor(blendColor(bg,accent,.32f));e.setMinimumHeight(dp(50));e.setTypeface(hand);e.setSelectAllOnFocus(true);e.setContentDescription(title);f.addView(e,new LinearLayout.LayoutParams(-1,-2));return e;}
+    private Spinner spinner(String[] items){Spinner spinner=new Spinner(this);ArrayAdapter<String> adapter=new ArrayAdapter<String>(this,android.R.layout.simple_spinner_item,items){@Override public View getView(int position,View convert,android.view.ViewGroup parent){TextView v=(TextView)super.getView(position,convert,parent);v.setTypeface(hand);v.setTextColor(ink);v.setTextSize(16);v.setPadding(dp(12),dp(12),dp(10),dp(12));return v;}@Override public View getDropDownView(int position,View convert,android.view.ViewGroup parent){TextView v=(TextView)super.getDropDownView(position,convert,parent);v.setTypeface(hand);v.setTextColor(ink);v.setBackgroundColor(surface);if(v instanceof CheckedTextView)((CheckedTextView)v).setCheckMarkTintList(ColorStateList.valueOf(accent));return v;}};adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);spinner.setAdapter(adapter);spinner.setMinimumHeight(dp(50));spinner.setPopupBackgroundDrawable(shape(surface,10));spinner.setBackground(sketch.box(bg,line,density()));return spinner;}
     private void label(LinearLayout f,String value){TextView t=text(value,13,muted,true);t.setPadding(0,dp(18),0,dp(8));f.addView(t);}
     private void note(LinearLayout f,String value){TextView t=text(value,12,muted,false);t.setPadding(0,dp(18),0,dp(6));f.addView(t);}
     private LinearLayout form(){LinearLayout f=column();f.setPadding(dp(24),dp(4),dp(24),dp(20));return f;}
-    private TextView text(String s,float size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setFontFeatureSettings("tnum");t.setIncludeFontPadding(false);t.setLineSpacing(dp(3),1f);t.setTypeface(hand);return t;}
+    private TextView text(String s,float size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setFontFeatureSettings("tnum");t.setIncludeFontPadding(false);t.setLineSpacing(dp(2),1f);t.setTypeface(hand,bold&&!sketch.pencil?Typeface.BOLD:Typeface.NORMAL);return t;}
     private LinearLayout row(){LinearLayout r=new LinearLayout(this);r.setOrientation(LinearLayout.HORIZONTAL);return r;}
     private LinearLayout column(){LinearLayout c=new LinearLayout(this);c.setOrientation(LinearLayout.VERTICAL);return c;}
     private LinearLayout.LayoutParams weight(){return new LinearLayout.LayoutParams(0,-2,1);}
     private void space(LinearLayout parent,int height){Space space=new Space(this);parent.addView(space,new LinearLayout.LayoutParams(1,dp(height)));}
-    private void divider(LinearLayout p){View v=new View(this);v.setBackground(sketch.rule(getResources().getDisplayMetrics().density));p.addView(v,new LinearLayout.LayoutParams(-1,dp(3)));}
-    private android.graphics.drawable.Drawable shape(int color,int radius){return sketch.box(color,muted,getResources().getDisplayMetrics().density);}
-    private android.graphics.drawable.Drawable selectable(){android.util.TypedValue value=new android.util.TypedValue();getTheme().resolveAttribute(android.R.attr.selectableItemBackground,value,true);return getDrawable(value.resourceId);}
+    private void divider(LinearLayout p){View v=new View(this);v.setBackground(sketch.rule(getResources().getDisplayMetrics().density));p.addView(v,new LinearLayout.LayoutParams(-1,sketch.pencil?dp(3):Math.max(1,dp(.75f))));}
+    private android.graphics.drawable.Drawable shape(int color,int radius){return sketch.shape(color,radius,density());}
+    private android.graphics.drawable.Drawable insetShape(int color,int radius,int x,int y){
+        return new android.graphics.drawable.InsetDrawable(shape(color,radius),dp(x),dp(y),dp(x),dp(y));
+    }
+    private void fit(TextView view,int min,int max){
+        view.setMaxLines(1);
+        view.setAutoSizeTextTypeUniformWithConfiguration(min,max,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+    }
+    private android.graphics.drawable.Drawable selectable(){
+        return new RippleDrawable(ColorStateList.valueOf((accent&0xffffff)|0x26000000),null,new ColorDrawable(Color.WHITE));
+    }
+    private float density(){return getResources().getDisplayMetrics().density;}
     private int dp(float value){return (int)(getResources().getDisplayMetrics().density*value+0.5f);}
     private String amount(long fen){return hidden?"••••••":money.amount(fen);}
     private String signed(long fen){return hidden?"••••":money.signed(fen);}
     private String price(long micros){return hidden?"••••":money.price(micros);}
+    private String displayPrice(long micros){
+        if(hidden)return "••••";
+        String value=money.price(micros);
+        DecimalFormat f=new DecimalFormat("#,##0.00####",DecimalFormatSymbols.getInstance(Locale.CHINA));
+        return f.format(new java.math.BigDecimal(value));
+    }
     private String decimal(long fen){return new java.math.BigDecimal(fen).movePointLeft(2).toPlainString();}
-    private int changeColor(long value){return value>0?(redGains()?red:positive):value<0?(redGains()?positive:red):muted;}
+    private int changeColor(long value){if(hidden)return muted;return value>0?(redGains()?red:positive):value<0?(redGains()?positive:red):muted;}
     private String kindName(String kind){return "securities".equals(kind)?"证券账户":"crypto".equals(kind)?"数字资产账户":"bank".equals(kind)?"银行存款":"其他资金";}
     private String date(long timestamp){return new SimpleDateFormat("MM.dd",Locale.CHINA).format(new Date(timestamp));}
     private String dateTime(long timestamp){return new SimpleDateFormat("MM-dd HH:mm",Locale.CHINA).format(new Date(timestamp));}
@@ -868,8 +1615,22 @@ public class MainActivity extends Activity {
     }
     private class Icon extends View{
         final String kind;final int color;Icon(Context c,String kind,int color){super(c);this.kind=kind;this.color=color;}
-        protected void onDraw(Canvas canvas){super.onDraw(canvas);canvas.save();canvas.translate(getPaddingLeft(),getPaddingTop());float w=getWidth()-getPaddingLeft()-getPaddingRight(),h=getHeight()-getPaddingTop()-getPaddingBottom();canvas.scale(w/24f,h/24f);Paint p=new Paint(3);p.setColor(color);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.7f);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);p.setPathEffect(new DiscretePathEffect(2,.13f));
-            if("mark".equals(kind)){Path path=new Path();path.moveTo(10,3);path.lineTo(3,3);path.lineTo(3,21);path.lineTo(21,21);path.lineTo(21,14);canvas.drawPath(path,p);path=new Path();path.moveTo(14,3);path.lineTo(21,3);path.lineTo(21,10);canvas.drawPath(path,p);p.setStyle(Paint.Style.FILL);p.setColor(accent);canvas.drawRect(9,9,15,15,p);}
+        protected void onDraw(Canvas canvas){super.onDraw(canvas);canvas.save();canvas.translate(getPaddingLeft(),getPaddingTop());float w=getWidth()-getPaddingLeft()-getPaddingRight(),h=getHeight()-getPaddingTop()-getPaddingBottom();canvas.scale(w/24f,h/24f);Paint p=new Paint(3);p.setColor(color);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.7f);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);if(sketch.pencil)p.setPathEffect(new DiscretePathEffect(2,.13f));
+            if("mint".equals(kind)){
+                canvas.rotate(8,12,12);p.setStyle(Paint.Style.FILL);
+                Path seed=new Path();seed.moveTo(7,1);seed.cubicTo(18,1,22,6,22,17);
+                seed.quadTo(22,23,17,23);seed.cubicTo(6,23,2,18,2,7);seed.quadTo(2,1,7,1);
+                canvas.drawPath(seed,p);
+            }
+            else if("settings".equals(kind)){
+                canvas.drawLine(3,7,8,7,p);canvas.drawCircle(10.5f,7,2.5f,p);canvas.drawLine(13,7,21,7,p);
+                canvas.drawLine(3,17,12,17,p);canvas.drawCircle(14.5f,17,2.5f,p);canvas.drawLine(17,17,21,17,p);
+            }
+            else if("checked".equals(kind)||"radio".equals(kind)){
+                canvas.drawCircle(12,12,9,p);
+                if("checked".equals(kind)){p.setStyle(Paint.Style.FILL);canvas.drawCircle(12,12,5,p);}
+            }
+            else if("mark".equals(kind)){Path path=new Path();path.moveTo(10,3);path.lineTo(3,3);path.lineTo(3,21);path.lineTo(21,21);path.lineTo(21,14);canvas.drawPath(path,p);path=new Path();path.moveTo(14,3);path.lineTo(21,3);path.lineTo(21,10);canvas.drawPath(path,p);p.setStyle(Paint.Style.FILL);p.setColor(accent);canvas.drawRect(9,9,15,15,p);}
             else if("close".equals(kind)){canvas.drawLine(6,6,18,18,p);canvas.drawLine(18,6,6,18,p);}
             else if("info".equals(kind)){canvas.drawCircle(12,12,9,p);canvas.drawLine(12,11,12,17,p);p.setStyle(Paint.Style.FILL);canvas.drawCircle(12,7,1,p);}
             else if("refresh".equals(kind)){canvas.drawArc(4,4,20,20,35,290,false,p);canvas.drawLine(20,4,20,10,p);canvas.drawLine(14,10,20,10,p);}

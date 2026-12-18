@@ -1,14 +1,10 @@
 # Bundled fonts
 
-The active interface uses bundled **LXGW WenKai Regular** for Chinese text and
-**Patrick Hand** for financial numerals, in both selectable hand-drawn styles.
-The fonts are available offline; see the active-font sources below.
+The five native themes work offline. 清屿, 月相 and 蓝调 use Android's sans-serif text and bundled Manrope for values. 朱印 uses the platform serif family with Android's local Chinese fallback. 彩铅 uses LXGW WenKai and Patrick Hand with either pencil or blue ink.
 
-## Legacy Manrope asset
+## Manrope
 
-**Manrope** remains bundled as a legacy asset and is not used by the current
-interface. Its original font binary is included without modification; only its
-asset filename is shortened.
+The original font binary is included without modification. The asset filename is shortened. The app selects weights 650 and 800 for figures and display text.
 
 - Asset: `app/src/main/assets/fonts/Manrope.ttf`
 - Android asset path: `fonts/Manrope.ttf`
@@ -41,8 +37,7 @@ are available offline in both APK variants.
 
 ## Active hand-drawn fonts
 
-Both selectable styles use bundled **LXGW WenKai Regular** for Chinese and **Patrick Hand** for financial numerals. These replace Manrope in the active interface. Full font files are unmodified; no runtime network requests are needed. Both ship with their SIL Open Font License text. Retrieved 2026-10-24.
+Both pen options in 彩铅 use bundled **LXGW WenKai Regular** for Chinese and **Patrick Hand** for financial numerals. Full font files are unmodified; no runtime network requests are needed. Both ship with their SIL Open Font License text. Retrieved 2026-10-24.
 
 - `WenKai.ttf`: 25928940 bytes; SHA-256 `2d73eea94ad808999d90c0000c239a84a33b09d4bc6ab6c5b8bbf1eda8a7fc8b`. [Upstream font](https://raw.githubusercontent.com/lxgw/LxgwWenKai/main/fonts/TTF/LXGWWenKai-Regular.ttf); license `app/src/main/assets/fonts/OFL-WenKai.txt`.
 - `PatrickHand.ttf`: 214772 bytes; SHA-256 `0f173b3e6cb6d1af25babf7f0057c5ac4ee11f9992b0469bb817e967ef4ad0fc`. [Upstream font](https://raw.githubusercontent.com/google/fonts/main/ofl/patrickhand/PatrickHand-Regular.ttf); license `app/src/main/assets/fonts/OFL-PatrickHand.txt`.
-

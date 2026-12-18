@@ -35,7 +35,7 @@ public final class SankeyView extends View {
         Branch(int i,long v,String n,int c){index=i;value=v;name=n;color=c;}
     }
     public SankeyView(Context c,AssetTree.Node data,DisplayMoney money,int categoryColor,Typeface figures,int[] colors,int ink,int muted,int line,int accent,int pale,boolean hidden){
-        super(c);this.data=data;this.money=money;this.figures=figures;hand=SketchStyle.handwriting(c);style=new SketchStyle(c);this.colors=colors.clone();this.ink=ink;this.muted=muted;this.accent=accent;this.hidden=hidden;
+        super(c);this.data=data;this.money=money;this.figures=figures;style=new SketchStyle(c);hand=style.body;this.colors=colors.clone();this.ink=ink;this.muted=muted;this.accent=accent;this.hidden=hidden;
         List<AssetTree.Node> nodes=AssetTree.visible(data);for(int i=0;i<nodes.size();i++){AssetTree.Node n=nodes.get(i);branches.add(new Branch(i,n.value,n.name,colors[(categoryColor>=0?categoryColor:AssetTree.categoryColor(n.key)>=0?AssetTree.categoryColor(n.key):i)%colors.length]));}
         setFocusable(true);setClickable(!hidden&&data.value>0);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);describe();
     }
@@ -70,7 +70,7 @@ public final class SankeyView extends View {
         super.onDraw(c);
         if(hidden||data.value==0){label(c,hidden?"金额已隐藏":"暂无可绘制的资产",getWidth()/2f,getHeight()/2f,12,muted,false);return;}
         int selected=selection;
-        for(Branch b:branches){boolean active=selected<0||selected==b.index;SketchStyle.pencilFill(c,b.path,b.color,density(),active?55:12);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(1.15f));paint.setColor(b.color);paint.setAlpha(active?220:40);c.drawPath(b.path,paint);}
+        for(Branch b:branches){boolean active=selected<0||selected==b.index;style.fillFlow(c,b.path,b.color,density(),active?55:12);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(1.15f));paint.setColor(b.color);paint.setAlpha(active?220:40);c.drawPath(b.path,paint);}
         paint.setAlpha(255);
         drawBox(c,source,style.surface,ink);
         float cy=source.centerY();text.setTextSize(sp(14));text.setTypeface(hand);String title=TextUtils.ellipsize(data.name,text,source.width()-dp(12),TextUtils.TruncateAt.END).toString();label(c,title,source.centerX(),cy-sp(21),14,ink,false);
@@ -85,7 +85,7 @@ public final class SankeyView extends View {
         }
         if(isFocused()){paint.setColor(accent);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(1));c.drawRect(0,0,getWidth(),getHeight(),paint);}
     }
-    private void drawBox(Canvas c,RectF r,int fill,int border){Path p=SketchStyle.frame(r,density());paint.setStyle(Paint.Style.FILL);paint.setColor(fill);c.drawPath(p,paint);paint.setStyle(Paint.Style.STROKE);paint.setColor(border);paint.setStrokeWidth(dp(1.3f));c.drawPath(p,paint);}
+    private void drawBox(Canvas c,RectF r,int fill,int border){Path p=style.nodeFrame(r,density());paint.setStyle(Paint.Style.FILL);paint.setColor(fill);c.drawPath(p,paint);paint.setStyle(Paint.Style.STROKE);paint.setColor(border);paint.setStrokeWidth(dp(1.3f));c.drawPath(p,paint);}
     private void fitted(Canvas c,String value,float x,float y,float width,float size,int color,boolean number){text.setTypeface(number?figures:hand);text.setTextSize(sp(size));if(text.measureText(value)>width)size*=width/text.measureText(value);label(c,value,x,y,size,color,number);}
     private void label(Canvas c,String value,float x,float y,float size,int color,boolean number){text.setStyle(Paint.Style.FILL);text.setTypeface(number?figures:hand);text.setTextSize(sp(size));text.setColor(color);text.setTextAlign(Paint.Align.CENTER);c.drawText(value,x,y,text);}
     private void choose(int index){setSelection(index);if(listener!=null)listener.selected(selection);}

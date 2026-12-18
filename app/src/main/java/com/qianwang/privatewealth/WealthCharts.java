@@ -2,6 +2,8 @@ package com.qianwang.privatewealth;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.Shader;
 import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -74,6 +76,11 @@ public final class WealthCharts {
         private String currencyLabel="CNY";
         public void setCurrencyLabel(String value){currencyLabel=value;updateDescription();}
         private final double axisMin, axisStep;
+        private final double dataMin, dataMax;
+        private final SketchStyle style;
+        private boolean compact;
+
+        public void useCompactPlot() { compact = true; invalidate(); }
         private int selectedIndex;
         private SelectionListener listener;
         private float downX, downY;
@@ -82,6 +89,7 @@ public final class WealthCharts {
         public TrendView(Context context, List<Point> points, Typeface figures,
                          int accent, int ink, int muted, int line, boolean hidden) {
             super(context);
+            style = new SketchStyle(context);
             this.points = Collections.unmodifiableList(new ArrayList<>(points));
             for (int i = 1; i < this.points.size(); i++) {
                 if (this.points.get(i).epochDay <= this.points.get(i - 1).epochDay) {
@@ -112,6 +120,7 @@ public final class WealthCharts {
                 if (min == 0) max = padding * 2;
                 else { min -= padding; max += padding; }
             }
+            dataMin = min; dataMax = max;
             double step = niceCeiling((max - min) / 2);
             double lower = Math.floor(min / step) * step;
             while (lower + 2 * step < max) {
@@ -167,7 +176,7 @@ public final class WealthCharts {
             float textHeight = metrics.descent - metrics.ascent;
             float widest = 0;
             for (String label : axisLabels) widest = Math.max(widest, paint.measureText(label));
-            plot.set(getPaddingLeft() + widest + dp(12),
+            plot.set(getPaddingLeft() + (compact ? dp(6) : widest + dp(12)),
                     getPaddingTop() + textHeight / 2 + dp(5),
                     getWidth() - getPaddingRight() - dp(6),
                     getHeight() - getPaddingBottom() - textHeight - dp(14));
@@ -176,20 +185,29 @@ public final class WealthCharts {
             for (int i = 0; i < 3; i++) {
                 float y = plot.bottom - i * plot.height() / 2;
                 configureStroke(line, dp(1));
+                if (compact) paint.setPathEffect(new DashPathEffect(new float[]{dp(3),dp(4)},0));
                 canvas.drawLine(plot.left, y, plot.right, y, paint);
+                if (compact) continue;
                 configureText(10, figures, muted);
                 paint.setTextAlign(Paint.Align.RIGHT);
                 canvas.drawText(axisLabels[i], plot.left - dp(10),
                         y - (metrics.ascent + metrics.descent) / 2, paint);
             }
             drawDateLabels(canvas, metrics);
+            if (points.size()>1 && !style.pencil && !style.seal) drawArea(canvas);
 
             if (selectedIndex >= 0 && points.size() > 1) {
                 configureStroke(line, dp(1));
+                if (compact) {
+                    paint.setColor(accent);
+                    paint.setAlpha(110);
+                    paint.setPathEffect(gapDash);
+                }
                 canvas.drawLine(xAt(selectedIndex), plot.top, xAt(selectedIndex), plot.bottom, paint);
             }
             for (int i = 1; i < points.size(); i++) {
                 configureStroke(accent, dp(2));
+                paint.setStrokeCap(Paint.Cap.ROUND);
                 if (points.get(i).epochDay - points.get(i - 1).epochDay > 1) paint.setPathEffect(gapDash);
                 canvas.drawLine(xAt(i - 1), yAt(i - 1), xAt(i), yAt(i), paint);
             }
@@ -200,13 +218,40 @@ public final class WealthCharts {
             for (int i = 0; i < points.size(); i++) {
                 boolean gapEnd = (i > 0 && points.get(i).epochDay - points.get(i - 1).epochDay > 1)
                         || (i + 1 < points.size() && points.get(i + 1).epochDay - points.get(i).epochDay > 1);
-                if (points.size() <= 12 || gapEnd) canvas.drawCircle(xAt(i), yAt(i), dp(2.3f), paint);
+                if ((!compact && points.size() <= 12) || gapEnd) canvas.drawCircle(xAt(i), yAt(i), dp(2.3f), paint);
             }
             if (selectedIndex >= 0) {
                 paint.setColor(accent);
-                canvas.drawCircle(xAt(selectedIndex), yAt(selectedIndex), dp(4), paint);
+                float x = xAt(selectedIndex), y = yAt(selectedIndex);
+                paint.setAlpha(42);
+                canvas.drawCircle(x, y, dp(6), paint);
+                paint.setColor(style.paper);
+                canvas.drawCircle(x, y, dp(4.4f), paint);
+                paint.setColor(accent);
+                canvas.drawCircle(x, y, dp(3.1f), paint);
             }
             drawFocus(canvas);
+        }
+
+        /** Stop the wash at real gaps. The dashed segment remains explicit. */
+        private void drawArea(Canvas canvas) {
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(accent);
+            paint.setShader(new LinearGradient(0, plot.top, 0, plot.bottom,
+                    (accent & 0xffffff) | 0x45000000, accent & 0xffffff, Shader.TileMode.CLAMP));
+            int start=0;
+            for (int i=1; i<=points.size(); i++) {
+                if (i<points.size() && points.get(i).epochDay - points.get(i-1).epochDay == 1) continue;
+                if(i-start>1){
+                    Path area=new Path();
+                    area.moveTo(xAt(start),plot.bottom);
+                    for(int j=start;j<i;j++) area.lineTo(xAt(j),yAt(j));
+                    area.lineTo(xAt(i-1),plot.bottom);
+                    area.close(); canvas.drawPath(area,paint);
+                }
+                start=i;
+            }
+            paint.setShader(null);
         }
 
         private void drawDateLabels(Canvas canvas, Paint.FontMetrics metrics) {
@@ -226,7 +271,18 @@ public final class WealthCharts {
             canvas.drawText(first, plot.left, baseline, paint);
             paint.setTextAlign(Paint.Align.RIGHT);
             if (lastLeft > firstRight + dp(8)) canvas.drawText(last, plot.right, baseline, paint);
-            if (points.size() > 2) {
+            if (compact && points.size()>=7 && !withYear && plot.width()>paint.measureText(first)*6+dp(24)) {
+                float left=firstRight;
+                for (int third=1; third<=2; third++) {
+                    int i=nearestIndex(plot.left+plot.width()*third/3);
+                    String label=dateLabel(points.get(i),false);
+                    float half=paint.measureText(label)*.5f;
+                    if(xAt(i)-half<=left+dp(8)||xAt(i)+half>=lastLeft-dp(8))continue;
+                    paint.setTextAlign(Paint.Align.CENTER);
+                    canvas.drawText(label,xAt(i),baseline,paint);
+                    left=xAt(i)+half;
+                }
+            } else if (points.size() > 2) {
                 int middle = nearestIndex(plot.centerX());
                 String label = dateLabel(points.get(middle), withYear);
                 float halfWidth = paint.measureText(label) / 2;
@@ -247,7 +303,9 @@ public final class WealthCharts {
         }
 
         private float yAt(int index) {
-            double fraction = (points.get(index).totalFen / 100.0 - axisMin) / (2 * axisStep);
+            double value = points.get(index).totalFen / 100.0;
+            double fraction = compact && dataMax>dataMin ? .09 + .82*(value-dataMin)/(dataMax-dataMin)
+                    : (value-axisMin)/(2*axisStep);
             return plot.bottom - (float) Math.max(0, Math.min(1, fraction)) * plot.height();
         }
 
@@ -359,7 +417,7 @@ public final class WealthCharts {
         }
 
         private void centeredText(Canvas canvas, String text) {
-            configureText(12, SketchStyle.handwriting(getContext()), muted);
+            configureText(12, style.body, muted);
             Paint.FontMetrics metrics = paint.getFontMetrics();
             paint.setTextAlign(Paint.Align.CENTER);
             canvas.drawText(text, getWidth() / 2f,
@@ -390,6 +448,20 @@ public final class WealthCharts {
 
     public static final class DonutView extends View {
         private final List<Slice> slices;
+        private final SketchStyle style;
+        private boolean portfolio;
+
+        // Portfolio mode reserves the centre for the native value and change labels.
+        public void usePortfolioRing() {
+            portfolio=true;
+            selectAccount(-1);
+        }
+        public void selectAccount(int index) {
+            if(!portfolio || index < -1 || index >= slices.size())return;
+            selectedIndex=index;
+            updateDescription();
+            invalidate();
+        }
         private final Typeface figures;
         private final int ink, muted, line;
         private final boolean hidden;
@@ -407,6 +479,7 @@ public final class WealthCharts {
         public DonutView(Context context, List<Slice> slices, Typeface figures,
                          int ink, int muted, int line, boolean hidden) {
             super(context);
+            style=new SketchStyle(context);
             this.slices = Collections.unmodifiableList(new ArrayList<>(slices));
             this.figures = figures == null ? Typeface.DEFAULT : figures;
             this.ink = ink; this.muted = muted; this.line = line; this.hidden = hidden;
@@ -450,6 +523,7 @@ public final class WealthCharts {
             float cy = (getPaddingTop() + getHeight() - getPaddingBottom()) / 2f;
             float diameter = Math.min(getWidth() - getPaddingLeft() - getPaddingRight(),
                     getHeight() - getPaddingTop() - getPaddingBottom());
+            if(portfolio){drawPortfolio(canvas,cx,cy,diameter);return;}
             stroke = Math.min(dp(17), diameter * .12f);
             radius = Math.max(0, diameter / 2 - stroke / 2 - dp(7));
             ring.set(cx - radius, cy - radius, cx + radius, cy + radius);
@@ -468,8 +542,12 @@ public final class WealthCharts {
                     paint.setColor(slice.color);
                     RectF outerRing=new RectF(ring);outerRing.inset(-stroke/2,-stroke/2);RectF innerRing=new RectF(ring);innerRing.inset(stroke/2,stroke/2);
                     Path segment=new Path();segment.arcTo(outerRing,(float)start,(float)sweep);segment.arcTo(innerRing,(float)(start+sweep),(float)-sweep);segment.close();
-                    SketchStyle.pencilFill(canvas,segment,slice.color,density,90);
-                    paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(1.1f));paint.setColor(slice.color);canvas.drawPath(segment,paint);paint.setStrokeWidth(stroke);
+                    style.fillFlow(canvas,segment,slice.color,density,style.pencil?90:255);
+                    paint.setStyle(Paint.Style.STROKE);
+                    paint.setStrokeWidth(dp(1.1f));
+                    paint.setColor(style.pencil ? slice.color : style.surface);
+                    canvas.drawPath(segment,paint);
+                    paint.setStrokeWidth(stroke);
                     if (i == selectedIndex) selectedMiddle = start + sweep / 2;
                     start += sweep;
                 }
@@ -491,9 +569,47 @@ public final class WealthCharts {
             }
         }
 
+        private void drawPortfolio(Canvas canvas,float cx,float cy,float diameter) {
+            float u=diameter/276f;
+            radius=111*u; stroke=21*u;
+            ring.set(cx-radius,cy-radius,cx+radius,cy+radius);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(Math.max(1,u));
+            paint.setStrokeCap(Paint.Cap.BUTT);
+            canvas.save();
+            for(int i=0;i<80;i++){
+                paint.setColor(muted);
+                paint.setAlpha(i%5==0?176:86);
+                canvas.drawLine(cx,cy-u*132,cx,cy-u*(i%5==0?125:129),paint);
+                canvas.rotate(4.5f,cx,cy);
+            }
+            canvas.restore();
+            if(hidden||total<=0){
+                paint.setColor(line); paint.setStrokeWidth(stroke);
+                canvas.drawOval(ring,paint);
+            } else {
+                double start=-90;
+                for(int i=0;i<slices.size();i++) {
+                    Slice slice=slices.get(i);
+                    double sweep=360.0*slice.valueFen/total;
+                    if(sweep<=0)continue;
+                    float gap=(float)Math.min(sweep*.1,sweep>=360 ? 0 : 2);
+                    paint.setColor(slice.color);
+                    paint.setAlpha(selectedIndex<0||selectedIndex==i?255:70);
+                    paint.setStrokeWidth(selectedIndex==i ? u*27 : stroke);
+                    canvas.drawArc(ring,(float)start+gap/2,(float)sweep-gap,false,paint);
+                    start+=sweep;
+                }
+            }
+            if(isFocused()) {
+                paint.setColor(ink);paint.setStrokeWidth(dp(1.5f));
+                canvas.drawCircle(cx,cy,u*136,paint);
+            }
+        }
+
         private void drawCenter(Canvas canvas, float cx, float cy, String label, String percent) {
             labelPaint.setColor(muted); labelPaint.setTextSize(sp(12));
-            labelPaint.setTypeface(SketchStyle.handwriting(getContext())); labelPaint.setTextAlign(Paint.Align.CENTER);
+            labelPaint.setTypeface(style.body); labelPaint.setTextAlign(Paint.Align.CENTER);
             float inner = Math.max(0, radius - stroke / 2);
             float maxWidth = inner * 1.75f;
             String visible = TextUtils.ellipsize(label, labelPaint, maxWidth, TextUtils.TruncateAt.END).toString();
@@ -525,7 +641,10 @@ public final class WealthCharts {
                 case MotionEvent.ACTION_UP:
                     if (!moved) {
                         float dx = event.getX() - ring.centerX(), dy = event.getY() - ring.centerY();
-                        if (Math.hypot(dx, dy) < radius - stroke / 2) chooseNext(1);
+                        if (portfolio && Math.hypot(dx,dy)<radius-stroke/2) {
+                            if(selectedIndex>=0)choose(-1);
+                            else chooseNext(1);
+                        } else if (Math.hypot(dx, dy) < radius - stroke / 2) chooseNext(1);
                         else choose(sliceAt(dx, dy));
                         touchClick = true; performClick(); touchClick = false;
                     }
@@ -586,6 +705,11 @@ public final class WealthCharts {
         }
 
         private void chooseNext(int direction) {
+            if(portfolio){
+                int count = slices.size()+1;
+                choose((selectedIndex+1+direction+count)%count-1);
+                return;
+            }
             for (int count = 1; count <= slices.size(); count++) {
                 int index = (selectedIndex + direction * count + slices.size()) % slices.size();
                 if (slices.get(index).valueFen > 0) { choose(index); return; }
@@ -593,6 +717,11 @@ public final class WealthCharts {
         }
 
         private void choose(int index) {
+            if (portfolio && (index == selectedIndex || index == -1)) {
+                selectAccount(-1);
+                if(listener!=null)listener.onSelection(-1);
+                return;
+            }
             if (index == selectedIndex || index < 0 || index >= slices.size() || slices.get(index).valueFen <= 0) return;
             setSelectedIndex(index);
             if (listener != null) listener.onSelection(index);
@@ -607,6 +736,7 @@ public final class WealthCharts {
         private void updateDescription() {
             if (hidden) setContentDescription("资产分布，金额已隐藏");
             else if (total <= 0) setContentDescription("资产分布，暂无分布");
+            else if (selectedIndex<0) setContentDescription("资产构成，共 "+positiveCount()+" 个账户，点按切换账户");
             else {
                 Slice selected = slices.get(selectedIndex);
                 setContentDescription("资产分布，共 " + positiveCount() + " 个类别。已选 " + selected.label
