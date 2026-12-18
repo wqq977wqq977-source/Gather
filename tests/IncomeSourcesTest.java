@@ -29,6 +29,7 @@ public final class IncomeSourcesTest {
             legacyQuoteAttribution(work.resolve("legacy-quotes"));
             delayedClose(work.resolve("delayed-close"));
             delayedCloseBoundaries(work.resolve("delayed-boundaries"));
+            missedCashDays(work.resolve("cash-recovery"));
             displayText();
             System.out.println("PASS " + checks + " income/source assertions (JVM filesystem doubles)");
         } finally {
@@ -36,6 +37,27 @@ public final class IncomeSourcesTest {
                 for (Path path : (Iterable<Path>) paths.sorted(Comparator.reverseOrder())::iterator) Files.delete(path);
             }
         }
+    }
+
+    private static void missedCashDays(Path folder) throws Exception {
+        Fixture f = new Fixture(folder, "2026-11-29T15:59:00Z");
+        WealthStore.Account bank = f.store.addAccount("银行", "bank", 12345);
+        f.clock.at("2026-12-02T16:01:00Z");
+        f.store.load();
+        truth(f.store.recordToday(), "first wake since Sunday writes current day");
+        eq(5, f.store.dailySnapshots.size(), "missed unchanged cash days are recovered across month end");
+        for (int i = 1; i <= 3; i++) {
+            WealthStore.DailySnapshot day = f.store.dailySnapshots.get(i);
+            eq(12345, day.totalFen(), "exact carried cash");
+            sources(day, 0, 0, 0, true, "no copied movements");
+        }
+        truth(!f.store.recordToday(), "repeated work is idempotent");
+        f.store.recordIncome(bank.id, 2000, "奖金", "");
+        eq(14345, f.latest().cashFen, "income remains on receipt date");
+        eq(2000, f.latest().incomeFen, "income counted once");
+        eq(12345, f.store.dailySnapshots.get(3).cashFen, "today's income not copied back");
+        f.store.load();
+        eq(5, f.store.dailySnapshots.size(), "recovery persisted before UI opened");
     }
 
     private static void incomeAndSources(Path folder) throws Exception {

@@ -21,7 +21,7 @@ final class BackupWork {
     private final Context context;
     private final ExecutorService executor=Executors.newSingleThreadExecutor();
     private final Handler main=new Handler(Looper.getMainLooper());
-    private boolean busy;
+    private volatile boolean busy;
     private Result result;
     private Runnable listener;
     BackupWork(Context context){this.context=context.getApplicationContext();}

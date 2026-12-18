@@ -1,7 +1,6 @@
 package com.qianwang.privatewealth;
 
 import android.app.*;
-import android.app.job.*;
 import android.content.*;
 import android.content.res.Configuration;
 import android.graphics.*;
@@ -21,6 +20,7 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.text.*;
 import java.util.*;
+import java.util.function.Consumer;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
@@ -48,6 +48,9 @@ public class MainActivity extends Activity {
     private int statisticsDays=30;
     private YearMonth calendarMonth=YearMonth.from(LocalDate.parse(WealthStore.today()));
     private String calendarSelected;
+    private boolean followToday=true;
+    private String displayedDay;
+    private List<WealthStore.DailySnapshot> displayedHistory;
     private boolean calendarPercent;
     private boolean sankeyPage=false;
     private String sankeyAccountKey; private int sankeyCategory=-1;
@@ -56,20 +59,47 @@ public class MainActivity extends Activity {
     private String renderedRoute;
     private boolean renderedSankeyByAccount;
     private View quoteRefreshButton;
+    private TextView quoteLabel;
+    private Consumer<String> backgroundStatus;
+    private boolean checkingHistory;
+    private String displayedCurrency;
     private final Runnable onUpdate=()->{
         if(quoteRefreshButton!=null){quoteRefreshButton.setEnabled(!app.refreshing||preview);quoteRefreshButton.setAlpha(quoteRefreshButton.isEnabled()?1f:.4f);}
-        if(!editing&&!preview&&!app.backup.busy()&&!app.refreshing&&!this.settingsPage)refreshVisibleData();
+        syncVisibleDay();
     };
     private void refreshVisibleData(){
         if(body==null||viewport==null||app.loadError!=null)return;
+        rememberDisplay();
         try{money=new DisplayMoney(getSharedPreferences("appearance",0).getBoolean("usd",false),getSharedPreferences("appearance",0).getString("fxRate",""));}catch(Exception e){money=new DisplayMoney(false,"");}
         refreshSelection=currentSankey==null?null:currentSankey.selectedKey();refreshSankeyScroll=sankeyCanvas==null?0:sankeyCanvas.getScrollX();
-        currentSankey=null;sankeyCanvas=null;
+        currentSankey=null;sankeyCanvas=null;quoteLabel=null;
         body.setMinimumHeight(Math.max(body.getMinimumHeight(),body.getHeight()));body.removeAllViews();
         if(detailId!=null)accountDetail();else if(sankeyPage)sankey();else if(tab==0)overview();else if(tab==1)holdings();else if(tab==3)statistics();else calendar();
     }
 
-    private final Runnable ticker=new Runnable(){public void run(){if(!preview&&!app.backup.busy()){app.refreshFx(false,null);app.refresh(null);}handler.postDelayed(this,60000);}};
+    private String currencyKey(){
+        SharedPreferences prefs=getSharedPreferences("appearance",0);
+        return prefs.getBoolean("usd",false)?"usd/"+prefs.getString("fxRate",""):"cny";
+    }
+    private void rememberDisplay(){
+        displayedDay=WealthStore.today();
+        displayedHistory=store==null?null:store.dailySnapshots;
+        displayedCurrency=currencyKey();
+        if(followToday){
+            calendarMonth=YearMonth.from(LocalDate.parse(displayedDay));
+            calendarSelected=null;
+        }
+    }
+    private void syncVisibleDay(){
+        if(preview||editing||app.backup.busy())return;
+        if(settingsPage){updateBackgroundStatus();return;}
+        if(app.loadError!=null)return;
+        if(!WealthStore.today().equals(displayedDay)||displayedHistory!=store.dailySnapshots||!currencyKey().equals(displayedCurrency))
+            refreshVisibleData();
+        else if(quoteLabel!=null&&!app.refreshing)quoteLabel.setText(quoteText());
+    }
+
+    private final Runnable ticker=new Runnable(){public void run(){if(!preview&&!app.backup.busy()){app.refreshFx(false,null);app.refresh(null);syncVisibleDay();}handler.postDelayed(this,60000);}};
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -78,14 +108,25 @@ public class MainActivity extends Activity {
         hidden=getPreferences(0).getBoolean("hide",false);
         calendarPercent=getPreferences(0).getBoolean("calendarPercent",false);
         if(saved!=null){ArrayList<String> path=saved.getStringArrayList("sankeyPath");if(path!=null)sankeyPath=path;tab=saved.getInt("tab",navOrder()[0]);settingsPage=saved.getBoolean("settingsPage",false);navigationSettingsPage=saved.getBoolean("navigationSettingsPage",false);if(tab==2)tab=0;detailId=saved.getString("detail");sankeyPage=saved.getBoolean("sankeyPage",false);sankeyAccountKey=saved.getString("sankeyAccountKey");sankeyCategory=saved.getInt("sankeyCategory",-1);statisticsDays=saved.getInt("statisticsDays",30);calendarMonth=YearMonth.parse(saved.getString("calendarMonth",calendarMonth.toString()));calendarSelected=saved.getString("calendarSelected");calendarPercent=saved.getBoolean("calendarPercent",false);choosingBackup=saved.getBoolean("choosingBackup",false);}
+        if(saved!=null)followToday=saved.getBoolean("followToday",true);
         palette();
         hand=SketchStyle.handwriting(this);figures=SketchStyle.numerals(this);
         if(saved!=null&&saved.getBoolean("preview",false)){createPreview();sankeyPage=saved.getBoolean("sankeyPage",false);}
         render();scheduleQuotes();
     }
-    @Override protected void onResume(){super.onResume();app.listeners.add(onUpdate);app.backup.listen(this::backupChanged);app.refreshFx(false,null);handler.post(ticker);}
+    @Override protected void onResume(){
+        super.onResume();
+        app.listeners.add(onUpdate);
+        app.backup.listen(this::backupChanged);
+        syncVisibleDay();
+        if(!preview && !app.backup.busy()) {
+            app.refreshOnOpen();
+            app.refreshFx(false,null);
+        }
+        handler.postDelayed(ticker,60000);
+    }
     @Override protected void onPause(){super.onPause();app.listeners.remove(onUpdate);app.backup.listen(null);if(backupConfirmation!=null){backupConfirmation.dismiss();backupConfirmation=null;}if(backupProgress!=null){backupProgress.dismiss();backupProgress=null;}handler.removeCallbacks(ticker);}
-    @Override protected void onSaveInstanceState(Bundle out){out.putBoolean("settingsPage",settingsPage);out.putBoolean("navigationSettingsPage",navigationSettingsPage);out.putBoolean("choosingBackup",choosingBackup);out.putStringArrayList("sankeyPath",sankeyPath);out.putBoolean("sankeyPage",sankeyPage);out.putString("sankeyAccountKey",sankeyAccountKey);out.putInt("sankeyCategory",sankeyCategory);out.putInt("statisticsDays",statisticsDays);out.putString("calendarMonth",calendarMonth.toString());out.putString("calendarSelected",calendarSelected);out.putBoolean("calendarPercent",calendarPercent);out.putBoolean("preview",preview);out.putInt("tab",tab);out.putString("detail",detailId);super.onSaveInstanceState(out);}
+    @Override protected void onSaveInstanceState(Bundle out){out.putBoolean("settingsPage",settingsPage);out.putBoolean("navigationSettingsPage",navigationSettingsPage);out.putBoolean("choosingBackup",choosingBackup);out.putStringArrayList("sankeyPath",sankeyPath);out.putBoolean("sankeyPage",sankeyPage);out.putString("sankeyAccountKey",sankeyAccountKey);out.putInt("sankeyCategory",sankeyCategory);out.putInt("statisticsDays",statisticsDays);out.putString("calendarMonth",calendarMonth.toString());out.putString("calendarSelected",calendarSelected);out.putBoolean("followToday",followToday);out.putBoolean("calendarPercent",calendarPercent);out.putBoolean("preview",preview);out.putInt("tab",tab);out.putString("detail",detailId);super.onSaveInstanceState(out);}
     @Override public void onBackPressed(){if(settingsPage){if(navigationSettingsPage)navigationSettingsPage=false;else settingsPage=false;render();}else if(detailId!=null){detailId=null;render();}else if(sankeyPage){if(!sankeyPath.isEmpty())sankeyPath.remove(sankeyPath.size()-1);else sankeyPage=false;sankeyAccountKey=null;render();}else if(tab!=navOrder()[0]){tab=navOrder()[0];render();}else if(preview)exitPreview();else super.onBackPressed();}
     @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused)applySystemBars(getWindow());}
     private void applySystemBars(Window window){
@@ -116,9 +157,10 @@ public class MainActivity extends Activity {
             return;
         }
         backupDeferredRender=false;
+        rememberDisplay();
         String route=screenRoute();boolean samePage=route.equals(renderedRoute);
         if(samePage&&sankeyPage&&renderedSankeyByAccount==sankeyByAccount&&currentSankey!=null){refreshSelection=currentSankey.selectedKey();refreshSankeyScroll=sankeyCanvas==null?0:sankeyCanvas.getScrollX();}
-        currentSankey=null;sankeyCanvas=null;quoteRefreshButton=null;
+        currentSankey=null;sankeyCanvas=null;quoteRefreshButton=null;quoteLabel=null;backgroundStatus=null;
         try{money=new DisplayMoney(getSharedPreferences("appearance",0).getBoolean("usd",false),getSharedPreferences("appearance",0).getString("fxRate",""));}catch(Exception e){money=new DisplayMoney(false,"");}
         ensureScreenShell();
         body.setMinimumHeight(samePage?Math.max(body.getMinimumHeight(),body.getHeight()):0);
@@ -179,14 +221,14 @@ public class MainActivity extends Activity {
         YearMonth now=YearMonth.from(LocalDate.parse(WealthStore.today()));
         YearMonth earliest=store.dailySnapshots.isEmpty()?now:YearMonth.from(LocalDate.parse(store.dailySnapshots.get(0).day));
         LinearLayout heading=row();heading.setGravity(Gravity.CENTER_VERTICAL);
-        View before=iconButton("chevronLeft","上个月",()->{calendarMonth=calendarMonth.minusMonths(1);calendarSelected=null;refreshCalendar(parent);});
+        View before=iconButton("chevronLeft","上个月",()->{calendarMonth=calendarMonth.minusMonths(1);followToday=false;calendarSelected=null;refreshCalendar(parent);});
         before.setEnabled(calendarMonth.isAfter(earliest));before.setAlpha(before.isEnabled()?1f:.3f);heading.addView(before);
         TextView title=text(calendarMonth.getYear()+" 年 "+calendarMonth.getMonthValue()+" 月",22,ink,true);title.setGravity(Gravity.CENTER);heading.addView(title,weight());
-        View after=iconButton("chevronRight","下个月",()->{calendarMonth=calendarMonth.plusMonths(1);calendarSelected=null;refreshCalendar(parent);});
+        View after=iconButton("chevronRight","下个月",()->{calendarMonth=calendarMonth.plusMonths(1);followToday=calendarMonth.equals(now);calendarSelected=null;refreshCalendar(parent);});
         after.setEnabled(calendarMonth.isBefore(now));after.setAlpha(after.isEnabled()?1f:.3f);heading.addView(after);parent.addView(heading);
         LinearLayout tools=row();tools.setGravity(Gravity.CENTER_VERTICAL);
         if(store.accounts.isEmpty()&&store.dailySnapshots.isEmpty())tools.addView(textAction("添加账户",()->accountForm(null)),weight());
-        else tools.addView(textAction("回到本月",()->{calendarMonth=now;calendarSelected=null;refreshCalendar(parent);}),weight());
+        else tools.addView(textAction("回到本月",()->{calendarMonth=YearMonth.from(LocalDate.parse(WealthStore.today()));followToday=true;calendarSelected=null;refreshCalendar(parent);}),weight());
         for(boolean percent:new boolean[]{false,true}){
             TextView option=textAction(percent?"涨跌幅":"金额",()->{if(calendarPercent==percent)return;calendarPercent=percent;getPreferences(0).edit().putBoolean("calendarPercent",percent).apply();refreshCalendar(parent);});
             option.setSelected(calendarPercent==percent);option.setBackground(calendarPercent==percent?shape(pale,10):selectable());tools.addView(option);
@@ -213,7 +255,7 @@ public class MainActivity extends Activity {
                 space(cell,7);String value=calendarCellValue(day);TextView change=text(value,11,color,false);change.setGravity(Gravity.CENTER);change.setMaxLines(1);change.setAutoSizeTextTypeUniformWithConfiguration(9,11,1,android.util.TypedValue.COMPLEX_UNIT_SP);cell.addView(change,new LinearLayout.LayoutParams(-1,dp(20)));
                 cell.setSelected(selected);cell.setFocusable(true);cell.setContentDescription(day.date+"，"+(hidden?"金额已隐藏":day.comparable()?"资产变化 "+money.signed(day.delta())+"，"+changePercent(day.previous.totalFen(),day.current.totalFen()):day.gap()?"记录有间隔，点击查看":day.current==null?"无记录":"首条记录"));
                 Runnable updateSelection=()->calendarSelection(cell,date,day);selectionUpdates.add(updateSelection);updateSelection.run();
-                cell.setOnClickListener(v->{if(day.date.toString().equals(calendarSelected))return;calendarSelected=day.date.toString();for(Runnable update:selectionUpdates)update.run();dayDetail.setMinimumHeight(Math.max(dayDetail.getMinimumHeight(),dayDetail.getHeight()));dayDetail.removeAllViews();calendarDayDetail(dayDetail,month);});
+                cell.setOnClickListener(v->{if(day.date.toString().equals(calendarSelected))return;calendarSelected=day.date.toString();followToday=calendarSelected.equals(WealthStore.today());for(Runnable update:selectionUpdates)update.run();dayDetail.setMinimumHeight(Math.max(dayDetail.getMinimumHeight(),dayDetail.getHeight()));dayDetail.removeAllViews();calendarDayDetail(dayDetail,month);});
                 LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-1,1);cp.setMargins(dp(1),dp(2),dp(1),dp(2));weekRow.addView(cell,cp);
             }
             grid.addView(weekRow,new LinearLayout.LayoutParams(-1,-2));
@@ -257,7 +299,7 @@ public class MainActivity extends Activity {
         return sign+String.format(Locale.CHINA,"%.2f",absolute);
     }
     private int blendColor(int base,int tint,float amount){return Color.rgb(Math.round(Color.red(base)*(1-amount)+Color.red(tint)*amount),Math.round(Color.green(base)*(1-amount)+Color.green(tint)*amount),Math.round(Color.blue(base)*(1-amount)+Color.blue(tint)*amount));}
-    private void calendarInfo(){new HandDialogBuilder().setTitle("日历统计口径").setMessage("日历记录的是总资产变化，包含资金进出、余额与持仓调整、行情变化，不是投资收益率。\n\n单日金额 = 当日资产 − 前日资产；涨跌幅以前日资产为基准，前日为零时显示 —。只有相邻两天均有记录，才计入上涨、下跌或持平天数。缺记录的日期不补值；间隔记录可点击查看较上次记录的差额。\n\n月度变化优先以上月最后一天为基准；没有该日记录时，使用本月第一条记录，并标注实际比较日期。百分比由区间首尾资产计算，不累加每日涨跌幅。\n\n格内金额为简写，点击日期可查看精确金额。美元按当前选定汇率换算。日期按北京时间。").setPositiveButton("知道了",null).show();}
+    private void calendarInfo(){new HandDialogBuilder().setTitle("日历统计口径").setMessage("日历记录的是总资产变化，包含资金进出、余额与持仓调整、行情变化，不是投资收益率。\n\n单日金额 = 当日资产 − 前日资产；涨跌幅以前日资产为基准，前日为零时显示 —。只有相邻两天均有记录，才计入上涨、下跌或持平天数。近 90 天内有余额或完整历史行情依据的缺口会自动补记。其余日期保留间隔，可点击查看较上次记录的差额。\n\n月度变化优先以上月最后一天为基准；没有该日记录时，使用本月第一条记录，并标注实际比较日期。百分比由区间首尾资产计算，不累加每日涨跌幅。\n\n格内金额为简写，点击日期可查看精确金额。美元按当前选定汇率换算。日期按北京时间。").setPositiveButton("知道了",null).show();}
 
     private void rangeSelector(){
         LinearLayout control=row();control.setPadding(dp(4),dp(4),dp(4),dp(4));control.setBackground(shape(surface,14));String[] labels={"近 7 天","近 30 天","全部"};int[] days={7,30,0};
@@ -331,6 +373,8 @@ public class MainActivity extends Activity {
         String state=previous==null?"首条记录":LocalDate.parse(previous.day).plusDays(1).toString().equals(current.day)?"较前日":"较上次记录";
         LinearLayout card=column();card.setPadding(0,dp(14),0,dp(14));
         LinearLayout row=row();row.setGravity(Gravity.CENTER_VERTICAL);
+        if(current.recoveredAt>0)state+=" · 已补记";
+        else if(pendingValuation(current))state+=" · 估值待核对";
         LinearLayout left=column();left.addView(text(current.day+(current.day.equals(WealthStore.today())?" · 今天":""),13,ink,true));space(left,6);left.addView(text(state,11,muted,false));row.addView(left,weight());
         LinearLayout right=column();TextView balance=number(amount(current.totalFen()),16,ink);balance.setGravity(Gravity.END);right.addView(balance);space(right,6);
         long delta=previous==null?0:current.totalFen()-previous.totalFen();String changeText=previous==null?"—":signed(delta);
@@ -339,17 +383,42 @@ public class MainActivity extends Activity {
         space(card,8);card.addView(text(sources,11,muted,false));
         card.setBackground(selectable());card.setFocusable(true);card.setContentDescription(current.day+"，总资产 "+amount(current.totalFen())+"，"+state+" "+changeText+"，"+sources);card.setOnClickListener(v->snapshotInfo(current));target.addView(card);divider(target);
     }
-    private String snapshotLabel(WealthStore.DailySnapshot value){return dayLabel(value.day)+(value.day.equals(WealthStore.today())?" · 当天最新":" · 日记录");}
+    private String snapshotLabel(WealthStore.DailySnapshot value){return dayLabel(value.day)+(value.recoveredAt>0?" · 已补记":value.day.equals(WealthStore.today())?" · 当天最新":" · 日记录");}
     private String dayLabel(String day){return day.substring(0,4).equals(WealthStore.today().substring(0,4))?day.substring(5,7)+"."+day.substring(8,10):day.replace('-','.');}
     private String changePercent(long first,long last){if(hidden)return "•••";if(first==0)return "—";double value=100d*(last-first)/first;return String.format(Locale.CHINA,(value>0?"+":"")+"%.2f%%",value);}
+    private boolean pendingValuation(WealthStore.DailySnapshot value){
+        return value.needsQuoteReview && value.day.compareTo(WealthStore.today())<0;
+    }
     private void snapshotInfo(WealthStore.DailySnapshot value){
-        String source=value.oldestQuoteTime.isEmpty()?(value.marketFen==0?"不含证券持仓":"尚无有效报价，按录入成本估值"):(preview?"示例行情 ":value.quoteCorrectedAt>0?"原记录最早行情 ":"最早行情 ")+quoteTime(value.oldestQuoteTime);if(value.unquotedCount>0)source+="\n"+value.unquotedCount+" 笔未报价，按成本估值";
+        String source=value.oldestQuoteTime.isEmpty()?(value.quoteCorrectedAt>0?"原记录缺少报价":value.marketFen==0?"不含持仓":"尚无有效报价，按录入成本估值"):(preview?"示例行情 ":value.recoveredAt>0?"历史估值基准 ":value.quoteCorrectedAt>0?"原记录最早行情 ":"最早行情 ")+quoteTime(value.oldestQuoteTime);if(value.unquotedCount>0)source+="\n"+value.unquotedCount+" 笔未报价，按成本估值";
         if(value.quoteCorrectedAt>0)source+="\n已按报价日期回补行情 · "+snapshotTime(value.quoteCorrectedAt);
+        if(pendingValuation(value))source+="\n估值待核对，部分持仓缺少当日完整报价。";
         String changes=DailyChangeText.describe(previousSnapshot(value),value,money,hidden);
-        new HandDialogBuilder().setTitle(value.day+" 资产记录").setMessage("总资产  "+amount(value.totalFen())+"\n资金余额  "+amount(value.cashFen)+"\n持仓市值  "+amount(value.marketFen)+"\n\n变化来源\n"+changes+"\n\n记录更新 "+snapshotTime(value.recordedAt)+"\n"+source).setPositiveButton("知道了",null).show();
+        String record=value.recoveredAt>0?(value.oldestQuoteTime.isEmpty()?"按已核对的账本余额补记":"按历史行情和当时持仓补记")+"\n补记时间 "+snapshotTime(value.recoveredAt):"记录更新 "+snapshotTime(value.recordedAt);
+        String details="总资产  "+amount(value.totalFen())+"\n资金余额  "+amount(value.cashFen)+"\n持仓市值  "+amount(value.marketFen)
+                +"\n\n变化来源\n"+changes+positionBreakdown(value)+"\n\n"+record+"\n"+source;
+        new HandDialogBuilder().setTitle(value.day+" 资产记录").setMessage(details).setPositiveButton("知道了",null).show();
+    }
+    private String positionBreakdown(WealthStore.DailySnapshot day){
+        if(hidden||day.positions.isEmpty())return "";
+        StringBuilder result=new StringBuilder("\n\n当日持仓 · ").append(money.code());
+        for(WealthStore.Holding h:day.positions){
+            boolean coin=WealthStore.isCrypto(h);
+            String label=coin?WealthStore.coinSymbol(h.code):h.code.toUpperCase(Locale.ROOT);
+            String basis="录入成本";
+            if(quoted(h)){
+                boolean closed=!coin&&h.quoteTime.substring(8).compareTo("150000")>=0;
+                basis=quoteTime(h.quoteTime).substring(5,closed?10:16)+(closed?" 收盘价":" 报价");
+            }
+            result.append("\n").append(label).append(" · ").append(basis)
+                    .append("\n").append(WealthStore.quantityText(h)).append(" × ")
+                    .append(price(quoted(h)?h.lastPriceMicros:h.costPriceMicros))
+                    .append(money.usd ? " ≈ " : " = ").append(amount(WealthStore.holdingValue(h)));
+        }
+        return result.toString();
     }
     private String snapshotTime(long timestamp){SimpleDateFormat format=new SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.CHINA);format.setTimeZone(TimeZone.getTimeZone("Asia/Shanghai"));return format.format(new Date(timestamp))+"（北京时间）";}
-    private void statisticsInfo(){new HandDialogBuilder().setTitle("关于资产统计").setMessage("每天保留当天最新记录，时间按北京时间。打开应用、更新账户或行情时记录；后台记录不依赖联网，重启后自动恢复；由 Android 择机执行，不保证准点。\n\n资产变化 = 两次记录的总资产差额。包含收入、新增账户、余额调整、持仓数量和市场价格变化，并非投资收益率。账户间划转不改变总资产。每日变化下方的小字按收入、余额调整、持仓调整和行情 / 估值列出来源；来源不完整时，已记录的行情更新仍单独显示，仅无法追溯的差额保留为未分类变化。\n\n曲线从首次记录开始。没有记录的日期不补造，间隔日期用虚线连接；仅有一条记录时不计算增长。期间变化与最高、最低只统计选定范围内已有记录。\n\n资产分布按当前银行存款、证券持仓、证券现金、其他资金和数字货币计算。行情未更新时沿用上次报价或录入成本，点击每日记录可查看行情时间。\n\n每日记录随加密备份一起保存。").setPositiveButton("知道了",null).show();}
+    private void statisticsInfo(){new HandDialogBuilder().setTitle("关于资产统计").setMessage("每天保留当天最新记录，时间按北京时间。打开应用、更新账户或行情时记录；后台记录不依赖联网，重启后自动恢复；由 Android 择机执行，不保证准点。\n\n资产变化 = 两次记录的总资产差额。包含收入、新增账户、余额调整、持仓数量和市场价格变化，并非投资收益率。账户间划转不改变总资产。每日变化下方的小字按收入、余额调整、持仓调整和行情 / 估值列出来源；来源不完整时，已记录的行情更新仍单独显示，仅无法追溯的差额保留为未分类变化。\n\n曲线从首次记录开始。未能核对的日期保留间隔，曲线用虚线连接。仅有一条记录时不计算增长。期间变化与最高、最低只统计选定范围内已有记录。\n\n资产分布按当前银行存款、证券持仓、证券现金、其他资金和数字货币计算。行情未更新时沿用上次报价或录入成本，点击每日记录可查看行情时间。\n\n每日记录随加密备份一起保存。").setPositiveButton("知道了",null).show();}
     private void welcome(){
         space(body,26);TextView title=text("让资产，\n清晰可见。",32,ink,false);title.setLineSpacing(dp(10),1);body.addView(title);space(body,20);
         body.addView(text("关注大额资金，也看见每一份持仓。",14,muted,false));space(body,38);
@@ -418,7 +487,7 @@ public class MainActivity extends Activity {
         }catch(JSONException e){throw new IllegalStateException("示例历史暂时无法显示",e);}
         store=sample;preview=true;detailId=null;sankeyPage=false;
     }
-    private void exitPreview(){preview=false;store=app.store;detailId=null;sankeyPage=false;sankeyAccountKey=null;sankeyCategory=-1;tab=navOrder()[0];calendarSelected=null;render();}
+    private void exitPreview(){preview=false;store=app.store;detailId=null;sankeyPage=false;sankeyAccountKey=null;sankeyCategory=-1;tab=navOrder()[0];followToday=true;calendarSelected=null;render();}
     private boolean previewGuard(){if(!preview)return false;new HandDialogBuilder().setTitle("正在浏览示例").setMessage("示例只用于体验界面。回到自己的账本后即可添加和管理资产。").setNegativeButton("继续看看",null).setPositiveButton("回到我的账本",(d,w)->exitPreview()).show();return true;}
 
     private void holdingDetail(WealthStore.Holding h){
@@ -516,6 +585,7 @@ public class MainActivity extends Activity {
         settingsRow("globe","显示币种",money.usd?"美元 USD · 汇率 "+getSharedPreferences("appearance",0).getString("fxDate",""):"人民币 CNY",this::currencySettings);
         settingsRow("overview","底部导航","调整顺序与图标",()->{navigationSettingsPage=true;render();});
         settingsGroup("数据与备份");
+        backgroundStatus=settingsRow("calendar","每日自动记录",backgroundSummary(),this::backgroundInfo);
         settingsRow("book","变更记录","查看账本操作",this::history);
         settingsRow("safe","导出加密备份","保存一份安全副本",this::exportBackup);
         settingsRow("refresh","从备份恢复","恢复前核对备份内容",this::chooseImport);
@@ -525,12 +595,72 @@ public class MainActivity extends Activity {
         settingsRow("eye","预览示例","独立体验，不写入账本",()->{safe(this::createPreview);settingsPage=false;tab=navOrder()[0];render();});
         settingsRow("info","关于 Gather",versionName()+" · 开源与更新",this::about);
     }
+    private boolean backgroundRestricted(){
+        ActivityManager manager=getSystemService(ActivityManager.class);
+        return Build.VERSION.SDK_INT>=28&&manager!=null&&manager.isBackgroundRestricted();
+    }
+    private void updateBackgroundStatus(){
+        if(backgroundStatus!=null)backgroundStatus.accept(backgroundSummary());
+    }
+    private String backgroundWarning(){
+        if(preview)return "查看真实账本的记录状态";
+        if(app.loadError!=null)return "账本读取失败，已暂停写入";
+        if(backgroundRestricted())return "系统已限制后台运行";
+        if(app.schedulingFailed)return "部分任务未能安排";
+        SharedPreferences status=getSharedPreferences("daily",0);
+        long last=status.getLong("success",0);
+        String result=status.getString("result","");
+        if("clock".equals(result)||last>System.currentTimeMillis()+300000)return "请检查手机的日期和时间";
+        if("write".equals(result))return "最近保存失败，将重试";
+        if("busy".equals(result))return "备份占用，将重试";
+        if(store.accounts.isEmpty()&&store.dailySnapshots.isEmpty())return "添加账户后开始记录";
+        if(last==0)return "已安排，等待首次后台记录";
+        if(System.currentTimeMillis()-last>36*3600000L)return "后台记录已延迟，点击检查";
+        return "";
+    }
+    private String backgroundSummary(){
+        if(checkingHistory)return "正在检查…";
+        String warning=backgroundWarning();
+        return warning.isEmpty()?"后台已确认 · "+snapshotTime(getSharedPreferences("daily",0).getLong("success",0)).substring(5,16):warning;
+    }
+    private void backgroundInfo(){
+        if(previewGuard())return;
+        SharedPreferences status=getSharedPreferences("daily",0);
+        long last=status.getLong("success",0);
+        List<WealthStore.DailySnapshot> days=store==null?Collections.emptyList():store.dailySnapshots;
+        String latest=days.isEmpty()?"尚无记录":days.get(days.size()-1).day;
+        String warning=backgroundWarning();
+        String body="最近记录  "+latest+"\n后台确认  "+(last>0?snapshotTime(last).substring(0,16):"暂无")
+                +(warning.isEmpty()?"":"\n"+warning)
+                +"\n\n每次打开都会按当时的持仓和每日收盘价核对近 90 天的记录。点日历中的当日记录可查看计算明细。资料不足的日期保留间隔。"
+                +"\n\n若后台记录长期延迟，可在应用信息中检查电池与后台运行权限。强行停止后需重新打开一次。";
+        new HandDialogBuilder().setTitle("每日自动记录").setMessage(body)
+                .setNegativeButton("关闭",null)
+                .setNeutralButton("应用信息",(d,w)->safe(()->startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+getPackageName())))))
+                .setPositiveButton("重新检查",(d,w)->{
+                    if(checkingHistory)return;
+                    checkingHistory=true;
+                    updateBackgroundStatus();
+                    app.recheckHistory(message->{
+                        checkingHistory=false;
+                        if(isFinishing()||isDestroyed())return;
+                        updateBackgroundStatus();
+                        Toast.makeText(this,message,Toast.LENGTH_LONG).show();
+                    });
+                }).show();
+    }
     private void settingsGroup(String title){if(body.getChildCount()>0)space(body,24);TextView heading=text(title,13,muted,true);heading.setPadding(0,0,0,dp(6));body.addView(heading);}
-    private void settingsRow(String icon,String title,String detail,Runnable action){
+    private Consumer<String> settingsRow(String icon,String title,String detail,Runnable action){
         LinearLayout item=row();item.setGravity(Gravity.CENTER_VERTICAL);item.setMinimumHeight(dp(72));item.setPadding(0,dp(12),0,dp(12));
         item.addView(new Icon(this,icon,accent),new LinearLayout.LayoutParams(dp(22),dp(22)));
-        LinearLayout words=column();words.setPadding(dp(14),0,dp(8),0);words.addView(text(title,16,ink,false));space(words,5);words.addView(text(detail,12,muted,false));item.addView(words,weight());
+        TextView summary=text(detail,12,muted,false);
+        LinearLayout words=column();words.setPadding(dp(14),0,dp(8),0);words.addView(text(title,16,ink,false));space(words,5);words.addView(summary);item.addView(words,weight());
         item.addView(new Icon(this,"chevronRight",muted),new LinearLayout.LayoutParams(dp(18),dp(18)));item.setBackground(selectable());item.setFocusable(true);item.setContentDescription(title+"，"+detail);item.setOnClickListener(v->action.run());body.addView(item);divider(body);
+        return updated->{
+            if(updated.contentEquals(summary.getText()))return;
+            summary.setText(updated);
+            item.setContentDescription(title+"，"+updated);
+        };
     }
     private int[] navOrder(){return NavigationLayout.parse(getSharedPreferences("appearance",0).getString("navOrder",""));}
     private String navIcon(int page){return NavigationLayout.icon(page,getSharedPreferences("appearance",0).getString("navIcon_"+page,""));}
@@ -617,7 +747,7 @@ public class MainActivity extends Activity {
         ScrollView sc=new ScrollView(this);sc.addView(list);new HandDialogBuilder().setTitle("最近变更").setView(sc).setPositiveButton("关闭",null).show();
     }
     private void quoteInfo(){
-        new HandDialogBuilder().setTitle("行情与计算").setMessage("行情来源：A 股 / ETF 使用腾讯行情；数字货币使用 CoinGecko 人民币快照。\n\n打开 App 自动刷新，前台每 60 秒检查一次；后台自动记录最近已知估值，联网后更新行情，手机重启后任务自动恢复。Android 省电限制可能延迟执行；强行停止应用后需重新打开。持仓页顶部统一展示最早有效报价时间，断网时保留上次报价。公共接口可能延迟或不可用。\n\n总资产 = 所有账户现金 + 持仓市值。\n持仓浮盈 = 当前市值 − 录入成本。\n股票较昨收变动 = 当前数量 ×（现价 − 昨收）；数字货币显示 24 小时涨跌。行情变动合计混合这两种周期，只供观察，不是投资收益。不含日内交易、手续费、分红或已实现收益。\n\n无有效报价时暂按成本估值。股票数量、成本及证券可用现金需要你手动核对；本工具不自动识别交易或拆并股。\n\n联网请求仅发送证券或币种代码，不发送资产金额和账户名称。").setPositiveButton("知道了",null).show();
+        new HandDialogBuilder().setTitle("行情与计算").setMessage("A 股和 ETF 使用腾讯行情，补记采用不复权收盘价。数字货币使用 CoinGecko 人民币报价，补记采用北京时间当晚 22 时至午夜前的最后一个可用样本。\n\n打开 App 自动刷新，前台每 60 秒检查一次；后台自动记录最近已知估值，联网后更新行情，手机重启后任务自动恢复。Android 省电限制可能延迟执行；强行停止应用后需重新打开。持仓页顶部统一展示最早有效报价时间，断网时保留上次报价。公共接口可能延迟或不可用。\n\n总资产 = 所有账户现金 + 持仓市值。\n持仓浮盈 = 当前市值 − 录入成本。\n股票较昨收变动 = 当前数量 ×（现价 − 昨收）；数字货币显示 24 小时涨跌。行情变动合计混合这两种周期，只供观察，不是投资收益。不含日内交易、手续费、分红或已实现收益。\n\n无有效报价时暂按成本估值。股票数量、成本及证券可用现金需要你手动核对；本工具不自动识别交易或拆并股。\n\n查询行情会发送证券或币种代码及所需日期范围，不发送账户名称、持仓数量或资产金额。").setPositiveButton("知道了",null).show();
     }
     private void backupChanged(){
         if(app.backup.busy()){
@@ -634,7 +764,7 @@ public class MainActivity extends Activity {
             try{startActivityForResult(intent,100);}catch(Exception e){choosingBackup=false;app.backup.pendingFile().delete();message("无法打开保存位置");}
         }else if("saved".equals(result.kind))message("加密备份已保存");
         else if("error".equals(result.kind))message(result.value);
-        else if("restored".equals(result.kind)){app.loadError=null;detailId=null;sankeyPage=false;calendarSelected=null;render();app.refresh(null);message("备份已恢复");}
+        else if("restored".equals(result.kind)){app.loadError=null;detailId=null;sankeyPage=false;followToday=true;calendarSelected=null;getSharedPreferences("daily",0).edit().clear().apply();render();app.refresh(null);message("备份已恢复");}
         else if("confirm".equals(result.kind)){
             String json=result.value;
             if(backupConfirmation!=null)return;
@@ -659,11 +789,18 @@ public class MainActivity extends Activity {
         LinearLayout f=form();EditText pwd=input(f,"备份密码","","输入导出时设置的密码",false);pwd.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
         showForm("解密备份",f,"检查备份",()->{char[] password=pwd.getText().toString().toCharArray();pwd.setText("");app.backup.decrypt(uri,password);});
     }
-    private void quoteLine(){
+    private String quoteText(){
         String timestamp="";int missing=0;for(WealthStore.Holding h:store.holdings){if(!quoted(h)){missing++;continue;}if(timestamp.isEmpty()||h.quoteTime.compareTo(timestamp)<0)timestamp=h.quoteTime;}
         String value=preview?"示例行情 · 静态展示":app.refreshing?"行情更新中…":missing>0?missing+" 笔暂无报价 · 按成本估值":timestamp.isEmpty()?"添加持仓后自动更新行情":"腾讯 / CoinGecko · "+quoteTime(timestamp);
-        if(!preview&&!app.refreshing){if(app.quoteStatus.contains("失败")||app.quoteStatus.contains("无法更新"))value="更新失败 · 保留原估值";else if(app.quoteStatus.contains("部分持仓"))value="部分持仓未更新 · 保留原估值";}
-        LinearLayout r=row();r.setGravity(Gravity.CENTER_VERTICAL);TextView label=text(value,10,muted,false);r.addView(label,weight());body.addView(r);
+        if(!preview&&!app.refreshing&&!store.holdings.isEmpty()){
+            String basis=timestamp.isEmpty()?"暂无报价，按成本估值":"最近估值 "+quoteTime(timestamp);
+            if(app.quoteStatus.contains("失败")||app.quoteStatus.contains("无法更新"))value="更新失败 · "+basis;
+            else if(app.quoteStatus.contains("部分持仓"))value="部分持仓未更新 · "+basis;
+        }
+        return value;
+    }
+    private void quoteLine(){
+        LinearLayout r=row();r.setGravity(Gravity.CENTER_VERTICAL);quoteLabel=text(quoteText(),10,muted,false);r.addView(quoteLabel,weight());body.addView(r);
     }
     private void navigation(){
         divider(navigationHost);LinearLayout nav=row();nav.setPadding(dp(8),dp(5),dp(8),dp(4));nav.setBackgroundColor(surface);
@@ -672,14 +809,15 @@ public class MainActivity extends Activity {
     }
 
     private void scheduleQuotes(){
-        try{BackgroundJobs.ensure(this);}catch(Exception error){Toast.makeText(this,"后台更新安排失败，下次打开时将重试",Toast.LENGTH_LONG).show();}
+        app.ensureBackgroundJobs();
+        if(app.schedulingFailed)Toast.makeText(this,"部分后台任务未能安排，可在设置中检查",Toast.LENGTH_LONG).show();
     }
     private void showForm(String title,LinearLayout form,String action,Runnable submit){
         editing=true;Dialog dialog=new Dialog(this);LinearLayout sheet=column();sheet.setBackground(shape(surface,24));
         LinearLayout top=row();top.setPadding(dp(24),dp(12),dp(12),0);top.setGravity(Gravity.CENTER_VERTICAL);top.addView(text(title,20,ink,true),weight());top.addView(iconButton("close","取消",dialog::dismiss));sheet.addView(top);
         ScrollView sc=new ScrollView(this);sc.setFillViewport(false);sc.addView(form);sheet.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout footer=column();footer.setPadding(dp(24),dp(12),dp(24),dp(24));primary(footer,action,()->{try{submit.run();dialog.dismiss();render();}catch(Exception e){message(e.getMessage()==null?"未能保存，请检查输入":e.getMessage());}},true);sheet.addView(footer);
-        dialog.setContentView(sheet);dialog.setOnDismissListener(d->{editing=false;});Window window=dialog.getWindow();window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));window.setGravity(Gravity.BOTTOM);window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);WindowManager.LayoutParams attrs=window.getAttributes();attrs.dimAmount=.24f;window.setAttributes(attrs);dialog.show();form.measure(View.MeasureSpec.makeMeasureSpec(getResources().getDisplayMetrics().widthPixels,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+        dialog.setContentView(sheet);dialog.setOnDismissListener(d->{editing=false;syncVisibleDay();});Window window=dialog.getWindow();window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));window.setGravity(Gravity.BOTTOM);window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);WindowManager.LayoutParams attrs=window.getAttributes();attrs.dimAmount=.24f;window.setAttributes(attrs);dialog.show();form.measure(View.MeasureSpec.makeMeasureSpec(getResources().getDisplayMetrics().widthPixels,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
         final int desiredHeight=Math.min(form.getMeasuredHeight()+dp(148),(int)(getResources().getDisplayMetrics().heightPixels*.86));
         window.setLayout(-1,desiredHeight);window.setNavigationBarColor(surface);
         sheet.getViewTreeObserver().addOnGlobalLayoutListener(()->{Rect visible=new Rect();window.getDecorView().getWindowVisibleDisplayFrame(visible);int available=visible.height();if(available>dp(200)){int target=Math.min(desiredHeight,available);if(window.getAttributes().height!=target)window.setLayout(-1,target);}});

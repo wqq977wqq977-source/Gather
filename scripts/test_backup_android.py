@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and run isolated Android backup/lifecycle checks on an explicit emulator."""
+"""Run Gather's isolated Android instrumentation on an explicit emulator."""
 
 import argparse
 import os
@@ -9,7 +9,16 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGE = "com.qianwang.privatewealth.backupqa"
+APP = "com.qianwang.privatewealth"
+SUITES = {
+    "backup": ("BackupLifecycle",),
+    "background": ("BackgroundResume", "Background"),
+    "reopen": ("Reopen",),
+    "calendar": ("Calendar",),
+    "calendarrefresh": ("CalendarRefresh",),
+    "screenrefresh": ("ScreenRefresh",),
+    "settings": ("Settings",),
+}
 NS = "http://schemas.android.com/apk/res/android"
 
 
@@ -24,10 +33,13 @@ def main():
         "--adb", default=str(ROOT / ".local/android-sdk/platform-tools/adb")
     )
     parser.add_argument("--adb-port", type=int, default=5041)
+    parser.add_argument("--suite", choices=SUITES, default="backup")
     args = parser.parse_args()
     if not args.serial.startswith("emulator-"):
-        raise SystemExit("Use an isolated emulator for synthetic backup checks.")
-    work = ROOT / ".local/backup-lifecycle-qa"
+        raise SystemExit("Use an isolated emulator for synthetic checks.")
+    package = f"{APP}.selftest.{args.suite}qa"
+    tests = [name + "Instrumentation" for name in SUITES[args.suite]]
+    work = ROOT / ".local/android-selftest" / args.suite
     source = work / "app/src/main"
     source.mkdir(parents=True, exist_ok=True)
     for name in ("java", "res", "assets"):
@@ -35,26 +47,34 @@ def main():
         if target.exists():
             shutil.rmtree(target)
         shutil.copytree(ROOT / "app/src/main" / name, target)
-    test = (
-        source / "java/com/qianwang/privatewealth/BackupLifecycleInstrumentation.java"
-    )
-    shutil.copy2(ROOT / "tests/BackupLifecycleInstrumentation.java", test)
     ET.register_namespace("android", NS)
     manifest = ET.parse(ROOT / "app/src/main/AndroidManifest.xml")
+    if args.suite == "reopen":
+        # Isolate Activity.onResume from JobScheduler, boot and package broadcasts.
+        # Only this disposable test application has these declarations removed.
+        application = manifest.getroot().find("application")
+        for child in list(application):
+            if child.tag in {"service", "receiver"}:
+                application.remove(child)
+        for permission in manifest.getroot().findall("uses-permission"):
+            if permission.get("{" + NS + "}name") == "android.permission.INTERNET":
+                manifest.getroot().remove(permission)
     for element in manifest.iter():
         name = element.get("{" + NS + "}name", "")
         if name.startswith("."):
-            element.set("{" + NS + "}name", "com.qianwang.privatewealth" + name)
-    ET.SubElement(
-        manifest.getroot(),
-        "instrumentation",
-        {
-            "{"
-            + NS
-            + "}name": "com.qianwang.privatewealth.BackupLifecycleInstrumentation",
-            "{" + NS + "}targetPackage": PACKAGE,
-        },
-    )
+            element.set("{" + NS + "}name", APP + name)
+    for test in tests:
+        shutil.copy2(
+            ROOT / "tests" / f"{test}.java", source / "java/com/qianwang/privatewealth"
+        )
+        ET.SubElement(
+            manifest.getroot(),
+            "instrumentation",
+            {
+                "{" + NS + "}name": f"{APP}.{test}",
+                "{" + NS + "}targetPackage": package,
+            },
+        )
     manifest.write(
         source / "AndroidManifest.xml", encoding="utf-8", xml_declaration=True
     )
@@ -63,8 +83,10 @@ def main():
     builder = (
         (ROOT / "scripts/build_apk.py")
         .read_text()
-        .replace('PACKAGE = "com.qianwang.privatewealth"', f'PACKAGE = "{PACKAGE}"')
+        .replace(f'PACKAGE = "{APP}"', f'PACKAGE = "{package}"')
     )
+    if f'PACKAGE = "{package}"' not in builder:
+        raise SystemExit("QA package override failed")
     (scripts / "build_apk.py").write_text(builder)
     env = dict(os.environ)
     env.setdefault("ANDROID_TOOLS_HOME", str(ROOT / ".local/toolchain"))
@@ -76,23 +98,25 @@ def main():
     if len(apks) != 1:
         raise SystemExit("Expected exactly one QA APK")
     adb = [args.adb, "-P", str(args.adb_port), "-s", args.serial]
+    run(*adb, "install", "-r", apks[0])
     try:
-        run(*adb, "install", "-r", apks[0])
-        result = run(
-            *adb,
-            "shell",
-            "am",
-            "instrument",
-            "-w",
-            PACKAGE + "/com.qianwang.privatewealth.BackupLifecycleInstrumentation",
-            capture_output=True,
-            text=True,
-        )
-        print(result.stdout)
-        if "PASS " not in result.stdout or "FAIL " in result.stdout:
-            raise SystemExit("Android backup/lifecycle checks failed")
+        for test in tests:
+            result = run(
+                *adb,
+                "shell",
+                "am",
+                "instrument",
+                "-w",
+                f"{package}/{APP}.{test}",
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+            print(result.stdout)
+            if "PASS " not in result.stdout or "FAIL " in result.stdout:
+                raise SystemExit(f"Android {test} checks failed")
     finally:
-        run(*adb, "uninstall", PACKAGE)
+        run(*adb, "uninstall", package)
 
 
 if __name__ == "__main__":

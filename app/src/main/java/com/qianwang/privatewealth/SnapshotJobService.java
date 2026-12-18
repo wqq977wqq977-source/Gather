@@ -5,14 +5,20 @@ import android.app.job.JobService;
 
 /** Records today's latest known valuation without waiting for a network connection. */
 public final class SnapshotJobService extends JobService {
+    private BackgroundRun running;
     @Override public boolean onStartJob(JobParameters params){
         WealthApp app=(WealthApp)getApplication();
-        if(app.loadError==null&&app.store!=null&&!app.backup.busy()){
-            try{app.store.recordToday();}
-            catch(Exception error){android.util.Log.w("Gather","Daily snapshot save failed",error);}
-        }
-        // A busy backup or storage failure is retried by the next periodic run.
-        return false;
+        BackgroundRun run=running=new BackgroundRun();
+        app.saveBackgroundDay(run,success->{
+            if(running!=run)return;
+            running=null;
+            jobFinished(params,!success && app.loadError==null);
+        });
+        return true;
     }
-    @Override public boolean onStopJob(JobParameters params){return true;}
+    @Override public boolean onStopJob(JobParameters params){
+        if(running!=null)running.stop();
+        running=null;
+        return true;
+    }
 }

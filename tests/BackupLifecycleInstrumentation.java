@@ -77,13 +77,13 @@ public final class BackupLifecycleInstrumentation extends Instrumentation {
             Activity recreated=waitForMonitorWithTimeout(monitor,5000);removeMonitor(monitor);waitForIdleSync();
             check(recreated!=null&&recreated!=activity,"activity recreated while backup busy");
             check((Boolean)field(recreated,"backupDeferredRender"),"recreated activity defers store reads");
-            check(((LinearLayout)field(recreated,"root")).getChildCount()==0,"placeholder has no ledger views");
+            check(((LinearLayout)field(recreated,"body")).getChildCount()==0,"placeholder has no ledger views");
             check(field(recreated,"backupProgress")!=null,"progress reattached after recreation");
             release.countDown();
             long end=SystemClock.uptimeMillis()+5000;while(app.backup.busy()&&SystemClock.uptimeMillis()<end)SystemClock.sleep(10);waitForIdleSync();
             check(!app.backup.busy(),"backup completed");
             check(!(Boolean)field(recreated,"backupDeferredRender"),"completion resumes rendering");
-            check(((LinearLayout)field(recreated,"root")).getChildCount()>0,"full UI rendered after completion");
+            check(((LinearLayout)field(recreated,"body")).getChildCount()>0,"full UI rendered after completion");
         }finally{release.countDown();document.delete();}
     }
 }

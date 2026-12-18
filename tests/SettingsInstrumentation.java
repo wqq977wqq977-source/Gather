@@ -28,6 +28,22 @@ public final class SettingsInstrumentation extends Instrumentation {
         activity=(MainActivity)startActivitySync(new Intent(getTargetContext(),MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
         click("设置与备份");check((Boolean)get("settingsPage"),"settings opens as page");
         check(find("显示与外观")!=null&&find("数据与备份")!=null&&find("帮助与说明")!=null,"three settings groups");capture("settings");
+        View daily = findPrefix("每日自动记录，");
+        check(daily != null && daily.isClickable(), "daily status is a single accessible row");
+        ui(() -> {
+            set("checkingHistory", true);
+            invoke("syncVisibleDay");
+        });
+        check(find("每日自动记录，正在检查…") == daily && find("正在检查…") != null,
+                "incoming refresh preserves manual progress without rebuilding settings");
+        ui(() -> {
+            set("checkingHistory", false);
+            invoke("updateBackgroundStatus");
+        });
+        check(findPrefix("每日自动记录，") == daily && find("正在检查…") == null, "status returns in place");
+        click("每日自动记录");
+        accessibilityClick("重新检查");
+        check(findPrefix("每日自动记录，") == daily && !(Boolean)get("checkingHistory"), "recheck of empty ledger finishes");
         ui(()->((ScrollView)get("viewport")).fullScroll(View.FOCUS_DOWN));capture("settings-bottom");
         click("底部导航");check((Boolean)get("navigationSettingsPage"),"navigation settings reachable");capture("navigation-default");
         click("将总览上移");check("0,4,3,1".equals(NavigationLayout.encode((int[])invokeResult("navOrder"))),"reorder persisted");

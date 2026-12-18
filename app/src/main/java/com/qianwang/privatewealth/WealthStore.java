@@ -22,6 +22,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -29,7 +30,8 @@ import java.util.UUID;
 
 /** Local, single-currency wealth ledger. Cash is fen; per-share prices are millionths of yuan. */
 public final class WealthStore {
-    public static final int SCHEMA_VERSION = 6;
+    public static final int SCHEMA_VERSION = 7;
+    static final int RECOVERY_DAYS = 90;
     public static final long MAX_MONEY_FEN = 9_000_000_000_000_000L;
     public static final long MAX_PRICE_MICROS = 1_000_000_000_000_000L;
     public static final long MAX_QUANTITY = 1_000_000_000_000L;
@@ -45,10 +47,10 @@ public final class WealthStore {
     private final Clock clock;
     private boolean loadFailed;
     public final List<Account> accounts = new ArrayList<>();
-    public final List<Holding> holdings = new ArrayList<>();
+    public volatile List<Holding> holdings = new ArrayList<>();
     public final List<Entry> entries = new ArrayList<>();
-    /** Observed valuations only, ascending by Shanghai calendar day. Missing days are not fabricated. */
-    public final List<DailySnapshot> dailySnapshots = new ArrayList<>();
+    /** Published as a unit. A reader may keep the old list while a background save completes. */
+    public volatile List<DailySnapshot> dailySnapshots = new ArrayList<>();
 
     public static final class Account {
         public String id = "";
@@ -90,8 +92,14 @@ public final class WealthStore {
     public static final class DailySnapshot {
         public String day = "";
         public long recordedAt;
+        /** Nonzero only for reconstructed days. recordedAt then denotes valuation time, not a run. */
+        public long recoveredAt;
         /** Actual receipt time of a proven late stock quote; does not replace the original observation date. */
         public long quoteCorrectedAt;
+        /** Set on observation when any position lacks that day's quote, even in a mixed portfolio. */
+        public boolean needsQuoteReview;
+        /** Holdings at the end of this ledger day, independent of later edits and sales. */
+        public List<Holding> positions = Collections.emptyList();
         public long cashFen;
         public long marketFen;
         public long costFen;
@@ -133,13 +141,87 @@ public final class WealthStore {
 
     public static String today() { return LocalDate.now(RECORD_ZONE).format(DAY_FORMAT); }
 
-    /** Record the latest known valuation, including cached quotes; never fill unobserved past days. */
+    /** Cache the actual observation first. An optional repair must never displace today's record. */
     public synchronized boolean recordToday() {
         requireWritable();
+        if (hasFutureDay()) return false;
         State next = snapshot();
-        if (!upsertToday(next)) return false;
+        boolean changed = upsertToday(next);
+        if (changed) {
+            persist(next);
+            dailySnapshots = next.dailySnapshots;
+        }
+        try {
+            return repairCashDays() > 0 || changed;
+        } catch (RuntimeException error) {
+            // A full disk on the second write must not turn the already saved observation into a failure.
+            if (!changed) throw error;
+            return true;
+        }
+    }
+
+    synchronized boolean hasFutureDay() {
+        return !dailySnapshots.isEmpty() && dailySnapshots.get(dailySnapshots.size()-1).day.compareTo(dayAt(clock.millis())) > 0;
+    }
+
+    /** The previous day proves a cash-only interval. A later first purchase stays on its own day. */
+    private int repairCashDays() {
+        if (dailySnapshots.size() < 2) return 0;
+        long now = clock.millis();
+        LocalDate today = LocalDate.parse(dayAt(now));
+        LocalDate limit = today.minusDays(RECOVERY_DAYS);
+        List<DailySnapshot> days = dailySnapshots;
+        if (!days.get(days.size()-1).day.equals(today.toString())) return 0;
+        State next = null;
+        int inserted = 0;
+        for (int i = days.size() - 1; i > 0; i--) {
+            DailySnapshot before = days.get(i-1), after = days.get(i);
+            LocalDate end = LocalDate.parse(after.day);
+            if (!end.isAfter(limit)) break;
+            LocalDate start = LocalDate.parse(before.day).plusDays(1);
+            if (!start.isBefore(end) || !isCashOnly(before)
+                    || !before.sourcesKnown || !after.sourcesKnown || after.recordedAt > now
+                    || unclassifiedChangeFen(before, after) != 0) continue;
+            if (start.isBefore(limit)) start = limit;
+            if (next == null) next = snapshot();
+            for (LocalDate day = end.minusDays(1); !day.isBefore(start); day = day.minusDays(1)) {
+                if (next.dailySnapshots.size() >= MAX_DAILY_SNAPSHOTS - 1) break;
+                DailySnapshot recovered = recoveredDay(day, before.cashFen, now);
+                next.dailySnapshots.add(i, recovered);
+                inserted++;
+            }
+        }
+        if (inserted == 0) return 0;
         persist(next);
-        apply(next);
+        dailySnapshots = next.dailySnapshots;
+        return inserted;
+    }
+
+    private static boolean isCashOnly(DailySnapshot day) {
+        return day.marketFen == 0 && day.costFen == 0 && day.unquotedCount == 0 && day.oldestQuoteTime.isEmpty();
+    }
+
+    static DailySnapshot recoveredDay(LocalDate date, long cash, long now) {
+        DailySnapshot day = new DailySnapshot();
+        day.day = date.toString();
+        day.recordedAt = date.plusDays(1).atStartOfDay(RECORD_ZONE).toInstant().toEpochMilli() - 1;
+        day.recoveredAt = now;
+        day.cashFen = cash;
+        day.sourcesKnown = true;
+        return day;
+    }
+
+    synchronized long nowMillis() { return clock.millis(); }
+
+    /** Publish only a repair computed from this exact ledger, never a pre-restore/pre-edit one. */
+    synchronized boolean saveRecoveredHistory(List<DailySnapshot> expected, List<DailySnapshot> repaired) {
+        requireWritable();
+        if (dailySnapshots != expected || repaired.size() >= MAX_DAILY_SNAPSHOTS) return false;
+        State next = snapshot();
+        next.dailySnapshots.clear();
+        next.dailySnapshots.addAll(repaired);
+        persist(next);
+        dailySnapshots = next.dailySnapshots;
         return true;
     }
 
@@ -291,9 +373,12 @@ public final class WealthStore {
 
     /** Stages quote fields only. A failed validation/write never changes the live ledger. */
     public synchronized int applyQuotes(List<Holding> quotes) {
+        requireWritable();
         if (quotes == null) throw invalid("缺少行情数据");
+        if (hasFutureDay()) return 0;
         State next = snapshot();
         int updated = 0;
+        boolean changed = false;
         for (Holding quote : quotes) {
             if (quote == null) throw invalid("行情数据无效");
             Holding target = null;
@@ -301,20 +386,33 @@ public final class WealthStore {
             if (target == null) continue; // The position may have been deleted while the request was in flight.
             if (!isValidQuoteTime(quote.quoteTime) || quote.lastPriceMicros <= 0) throw invalid("行情数据无效");
             if (!target.quoteTime.isEmpty() && quote.quoteTime.compareTo(target.quoteTime) < 0) continue;
+            String name = clean(quote.name, 80, "证券名称");
+            if (target.quoteBasisAt > 0 && target.lastPriceMicros == quote.lastPriceMicros
+                    && target.previousCloseMicros == quote.previousCloseMicros && target.quoteTime.equals(quote.quoteTime)
+                    && target.name.equals(name)) {
+                updated++;
+                continue;
+            }
+            changed = true;
             boolean corrected = correctDelayedStockQuote(next, target, quote);
             if (!corrected && (target.quoteBasisAt == 0 || target.lastPriceMicros != quote.lastPriceMicros
                     || !target.quoteTime.equals(quote.quoteTime))) target.quoteBasisAt = next.mutationTime;
-            target.name = clean(quote.name, 80, "证券名称");
+            target.name = name;
             target.lastPriceMicros = quote.lastPriceMicros;
             target.previousCloseMicros = quote.previousCloseMicros;
             target.quoteTime = quote.quoteTime;
             updated++;
         }
-        if (updated > 0) {
+        if (updated > 0 && (changed || dailySnapshots.isEmpty()
+                || !dailySnapshots.get(dailySnapshots.size()-1).day.equals(dayAt(next.mutationTime)))) {
             long marketAfter = 0;
             for (Holding holding : next.holdings) marketAfter = add(marketAfter, holdingValue(holding));
             next.quoteChangeFen = sourceAdd(marketAfter - totalMarketValue(), -next.priorQuoteCorrectionFen);
-            commit(next);
+            upsertToday(next);
+            persist(next);
+            // Worker refreshes change only quote fields and history. Never clear a list a view is reading.
+            holdings = next.holdings;
+            dailySnapshots = next.dailySnapshots;
         }
         return updated;
     }
@@ -342,6 +440,12 @@ public final class WealthStore {
         for (int i = first; i < state.dailySnapshots.size(); i++) {
             DailySnapshot day = state.dailySnapshots.get(i);
             if (!day.sourcesKnown || day.recordedAt < old.quoteBasisAt || day.recordedAt < account.updatedAt) return false;
+            if (!day.positions.isEmpty()) {
+                Holding basis = null;
+                for (Holding h : day.positions) if (h.id.equals(old.id)) { basis = h; break; }
+                if (basis == null || basis.quantity != old.quantity || !basis.code.equals(old.code)
+                        || basis.lastPriceMicros != old.lastPriceMicros) return false;
+            }
         }
         // A restored or externally edited current ledger must agree with its last observation.
         DailySnapshot last = state.dailySnapshots.get(state.dailySnapshots.size() - 1);
@@ -353,6 +457,16 @@ public final class WealthStore {
             if (day.day.equals(today)) break; // Today's normal commit uses the newly valued holdings.
             day.marketFen = sourceAdd(day.marketFen, delta);
             day.quoteCorrectedAt = state.mutationTime;
+            if (!day.positions.isEmpty()) {
+                List<Holding> revised = new ArrayList<>(day.positions);
+                Holding previous = findHolding(revised, old.id);
+                Holding close = copyHolding(previous);
+                close.lastPriceMicros = quote.lastPriceMicros;
+                close.quoteTime = quote.quoteTime;
+                revised.set(revised.indexOf(previous), close);
+                day.positions = Collections.unmodifiableList(revised);
+                day.needsQuoteReview = needsReview(LocalDate.parse(day.day), day.positions);
+            }
             // Preserve the original observation time and conservative quote-age metadata.
         }
         DailySnapshot tradingDay = state.dailySnapshots.get(first);
@@ -515,12 +629,16 @@ public final class WealthStore {
         value.recordedAt = state.mutationTime;
         value.day = dayAt(value.recordedAt);
         for (Account account : state.accounts) value.cashFen = add(value.cashFen, account.cashFen);
+        value.needsQuoteReview = needsReview(LocalDate.parse(value.day), state.holdings);
+        List<Holding> positions = new ArrayList<>();
         for (Holding holding : state.holdings) {
             value.marketFen = add(value.marketFen, holdingValue(holding));
             value.costFen = add(value.costFen, holdingCost(holding));
+            positions.add(copyHolding(holding));
             if (!isQuoted(holding)) value.unquotedCount++;
             else if (value.oldestQuoteTime.isEmpty() || holding.quoteTime.compareTo(value.oldestQuoteTime) < 0) value.oldestQuoteTime = holding.quoteTime;
         }
+        value.positions = Collections.unmodifiableList(positions);
         value.totalFen();
         int index = 0;
         while (index < state.dailySnapshots.size() && state.dailySnapshots.get(index).day.compareTo(value.day) < 0) index++;
@@ -547,6 +665,7 @@ public final class WealthStore {
             for (Holding holding : state.holdings) if (holding.quoteBasisAt > previous.recordedAt) newQuoteEvidence = true;
             if (previous.cashFen == value.cashFen && previous.marketFen == value.marketFen && previous.costFen == value.costFen
                     && previous.unquotedCount == value.unquotedCount && previous.oldestQuoteTime.equals(value.oldestQuoteTime)
+                    && previous.needsQuoteReview == value.needsQuoteReview && samePositions(previous.positions, value.positions)
                     && previous.incomeFen == value.incomeFen && previous.cashAdjustmentFen == value.cashAdjustmentFen
                     && previous.holdingAdjustmentFen == value.holdingAdjustmentFen && previous.sourcesKnown == value.sourcesKnown
                     && previous.observedMarketChangeFen == value.observedMarketChangeFen && !followingChanged && !newQuoteEvidence) return false;
@@ -554,6 +673,39 @@ public final class WealthStore {
         } else {
             if (state.dailySnapshots.size() >= MAX_DAILY_SNAPSHOTS) throw invalid("每日资产记录已达上限，请先导出备份");
             state.dailySnapshots.add(index, value);
+        }
+        return true;
+    }
+
+    static LocalDate stockDay(LocalDate date) {
+        while (date.getDayOfWeek().getValue() > 5 || exchangeClosed(date)) date = date.minusDays(1);
+        return date;
+    }
+
+    // Official 2026 mainland exchange schedules (links in docs/GUIDE.md). Never infer
+    // closures in another year from missing prices or a national workday calendar.
+    private static boolean exchangeClosed(LocalDate date) {
+        if (date.getYear() != 2026) return false;
+        int md = date.getMonthValue() * 100 + date.getDayOfMonth();
+        return md <= 103 || (md >= 215 && md <= 223) || (md >= 404 && md <= 406)
+                || (md >= 501 && md <= 505) || (md >= 619 && md <= 621)
+                || (md >= 925 && md <= 927) || (md >= 1001 && md <= 1007);
+    }
+
+    private static boolean needsReview(LocalDate date, List<Holding> holdings) {
+        String coinClose = date.format(DateTimeFormatter.BASIC_ISO_DATE) + "220000";
+        String stockClose = stockDay(date).format(DateTimeFormatter.BASIC_ISO_DATE) + "150000";
+        for (Holding h : holdings) if (h.quoteTime.compareTo(isCrypto(h) ? coinClose : stockClose) < 0) return true;
+        return false;
+    }
+
+    private static boolean samePositions(List<Holding> a, List<Holding> b) {
+        if (a.size() != b.size()) return false;
+        for (int i = 0; i < a.size(); i++) {
+            Holding x = a.get(i), y = b.get(i);
+            if (!x.id.equals(y.id) || !x.code.equals(y.code) || !quantityText(x).equals(quantityText(y))
+                    || x.costPriceMicros != y.costPriceMicros || x.lastPriceMicros != y.lastPriceMicros
+                    || !x.quoteTime.equals(y.quoteTime)) return false;
         }
         return true;
     }
@@ -601,33 +753,43 @@ public final class WealthStore {
             Account copy = new Account(); copy.id = old.id; copy.name = old.name; copy.kind = old.kind; copy.icon=old.icon; copy.cashFen = old.cashFen; copy.updatedAt = old.updatedAt;
             state.accounts.add(copy);
         }
-        for (Holding old : holdings) {
-            Holding copy = new Holding(); copy.id = old.id; copy.accountId = old.accountId; copy.code = old.code; copy.name = old.name; copy.quantity = old.quantity; copy.assetType=old.assetType;copy.quantityDecimal=old.quantityDecimal;
-            copy.costPriceMicros = old.costPriceMicros; copy.lastPriceMicros = old.lastPriceMicros; copy.previousCloseMicros = old.previousCloseMicros; copy.quoteTime = old.quoteTime;
-            copy.quoteBasisAt = old.quoteBasisAt;
-            state.holdings.add(copy);
-        }
+        for (Holding old : holdings) state.holdings.add(copyHolding(old));
         for (Entry old : entries) {
             Entry copy = new Entry(); copy.id = old.id; copy.type = old.type; copy.title = old.title; copy.detail = old.detail; copy.amountFen = old.amountFen; copy.time = old.time;
             state.entries.add(copy);
         }
         for (DailySnapshot old : dailySnapshots) {
-            DailySnapshot copy = new DailySnapshot(); copy.day = old.day; copy.recordedAt = old.recordedAt;
-            copy.quoteCorrectedAt = old.quoteCorrectedAt;
-            copy.cashFen = old.cashFen; copy.marketFen = old.marketFen; copy.costFen = old.costFen;
-            copy.unquotedCount = old.unquotedCount; copy.oldestQuoteTime = old.oldestQuoteTime;
-            copy.incomeFen = old.incomeFen; copy.cashAdjustmentFen = old.cashAdjustmentFen;
-            copy.observedMarketChangeFen = old.observedMarketChangeFen;
-            copy.holdingAdjustmentFen = old.holdingAdjustmentFen; copy.sourcesKnown = old.sourcesKnown;
-            state.dailySnapshots.add(copy);
+            state.dailySnapshots.add(copyDay(old));
         }
         return state;
     }
+    static Holding copyHolding(Holding old) {
+        Holding copy = new Holding();
+        copy.id = old.id; copy.accountId = old.accountId; copy.code = old.code; copy.name = old.name;
+        copy.quantity = old.quantity; copy.assetType = old.assetType; copy.quantityDecimal = old.quantityDecimal;
+        copy.costPriceMicros = old.costPriceMicros; copy.lastPriceMicros = old.lastPriceMicros;
+        copy.previousCloseMicros = old.previousCloseMicros; copy.quoteTime = old.quoteTime;
+        copy.quoteBasisAt = old.quoteBasisAt;
+        return copy;
+    }
+    static DailySnapshot copyDay(DailySnapshot old) {
+        DailySnapshot copy = new DailySnapshot(); copy.day = old.day; copy.recordedAt = old.recordedAt;
+        copy.recoveredAt = old.recoveredAt;
+        copy.needsQuoteReview = old.needsQuoteReview;
+        copy.positions = old.positions;
+        copy.quoteCorrectedAt = old.quoteCorrectedAt;
+        copy.cashFen = old.cashFen; copy.marketFen = old.marketFen; copy.costFen = old.costFen;
+        copy.unquotedCount = old.unquotedCount; copy.oldestQuoteTime = old.oldestQuoteTime;
+        copy.incomeFen = old.incomeFen; copy.cashAdjustmentFen = old.cashAdjustmentFen;
+        copy.observedMarketChangeFen = old.observedMarketChangeFen;
+        copy.holdingAdjustmentFen = old.holdingAdjustmentFen; copy.sourcesKnown = old.sourcesKnown;
+        return copy;
+    }
     private void apply(State state) {
         accounts.clear(); accounts.addAll(state.accounts);
-        holdings.clear(); holdings.addAll(state.holdings);
+        holdings = state.holdings;
         entries.clear(); entries.addAll(state.entries);
-        dailySnapshots.clear(); dailySnapshots.addAll(state.dailySnapshots);
+        dailySnapshots = state.dailySnapshots;
     }
     private static String encode(State state) {
         validate(state);
@@ -655,6 +817,17 @@ public final class WealthStore {
             JSONArray dailyArray = new JSONArray();
             for (DailySnapshot daily : state.dailySnapshots) {
                 JSONObject item = new JSONObject(); item.put("day", daily.day); item.put("recordedAt", daily.recordedAt);
+                if (daily.recoveredAt != 0) item.put("recoveredAt", daily.recoveredAt);
+                if (daily.needsQuoteReview) item.put("needsQuoteReview", true);
+                if (!daily.positions.isEmpty()) {
+                    JSONArray positions = new JSONArray();
+                    for (Holding h : daily.positions) {
+                        // Keep only valuation inputs. No account names or personal notes.
+                        positions.put(new JSONArray().put(h.id).put(h.code).put(quantityText(h))
+                                .put(h.costPriceMicros).put(h.lastPriceMicros).put(h.quoteTime));
+                    }
+                    item.put("positions", positions);
+                }
                 item.put("quoteCorrectedAt", daily.quoteCorrectedAt);
                 item.put("cashFen", daily.cashFen); item.put("marketFen", daily.marketFen); item.put("costFen", daily.costFen);
                 item.put("incomeFen", daily.incomeFen); item.put("cashAdjustmentFen", daily.cashAdjustmentFen);
@@ -664,7 +837,7 @@ public final class WealthStore {
             }
             root.put("accounts", accountArray); root.put("holdings", holdingArray); root.put("entries", entryArray);
             root.put("dailySnapshots", dailyArray);
-            return root.toString(2);
+            return root.toString();
         } catch (JSONException error) { throw new IllegalStateException("无法序列化账本", error); }
     }
     private static State decode(String json) {
@@ -701,6 +874,9 @@ public final class WealthStore {
                 for (int i = 0; i < dailyArray.length(); i++) {
                     JSONObject item = dailyArray.getJSONObject(i); DailySnapshot daily = new DailySnapshot();
                     daily.day = string(item, "day"); daily.recordedAt = integer(item, "recordedAt");
+                    if (version >= 7 && item.has("recoveredAt")) daily.recoveredAt = integer(item, "recoveredAt");
+                    if (version >= 7 && item.has("needsQuoteReview")) daily.needsQuoteReview = bool(item, "needsQuoteReview");
+                    if (version >= 7 && item.has("positions")) daily.positions = readPositions(item.getJSONArray("positions"));
                     daily.quoteCorrectedAt = version >= 6 ? integer(item, "quoteCorrectedAt") : 0;
                     daily.cashFen = integer(item, "cashFen"); daily.marketFen = integer(item, "marketFen"); daily.costFen = integer(item, "costFen");
                     if (version >= 4) {
@@ -717,6 +893,61 @@ public final class WealthStore {
             return state;
         } catch (JSONException error) { throw new IllegalArgumentException("备份内容无效或字段不完整", error); }
     }
+    private static List<Holding> readPositions(JSONArray entries) throws JSONException {
+        if (entries.length() == 0 || entries.length() > MAX_HOLDINGS) throw invalid("每日持仓数量无效");
+        List<Holding> result = new ArrayList<>();
+        for (int i = 0; i < entries.length(); i++) {
+            JSONArray row = entries.getJSONArray(i);
+            if (row.length() != 6 || !(row.get(0) instanceof String) || !(row.get(1) instanceof String)
+                    || !(row.get(2) instanceof String) || !(row.get(5) instanceof String))
+                throw invalid("每日持仓资料无效");
+            Holding h = new Holding();
+            h.id = row.getString(0);
+            h.code = row.getString(1);
+            if (h.code.startsWith("crypto:")) {
+                h.assetType = "crypto";
+                h.quantityDecimal = parseCoinQuantity(row.getString(2));
+            } else {
+                String quantity = row.getString(2);
+                if (!quantity.matches("[1-9][0-9]{0,12}")) throw invalid("历史持仓数量无效");
+                h.quantity = Long.parseLong(quantity);
+            }
+            h.costPriceMicros = integer(row.get(3), "历史成本");
+            h.lastPriceMicros = integer(row.get(4), "历史报价");
+            h.quoteTime = row.getString(5);
+            result.add(h);
+        }
+        return Collections.unmodifiableList(result);
+    }
+
+    private static void validatePositions(DailySnapshot day) {
+        if (day.positions.isEmpty()) return;
+        long value = 0, cost = 0;
+        int pending = 0;
+        Set<String> seen = new HashSet<>();
+        for (Holding h : day.positions) {
+            unique(seen, h.id);
+            String code = isCrypto(h) ? normalizeCryptoCode(h.code) : normalizeSecurityCode(h.code);
+            if (!h.code.equals(code)) throw invalid("历史持仓代码无效");
+            bounded(h.costPriceMicros, MAX_PRICE_MICROS, "历史成本");
+            bounded(h.lastPriceMicros, MAX_PRICE_MICROS, "历史报价");
+            if (h.quoteTime.isEmpty()) {
+                if (h.lastPriceMicros != 0) throw invalid("历史报价缺少时间");
+                pending++;
+            } else if (!isValidQuoteTime(h.quoteTime) || h.lastPriceMicros <= 0) throw invalid("历史报价无效");
+            if (day.recoveredAt != 0) {
+                LocalDate date = LocalDate.parse(day.day);
+                String expected = (isCrypto(h) ? date : stockDay(date)).format(DateTimeFormatter.BASIC_ISO_DATE);
+                if (!h.quoteTime.startsWith(expected) || h.quoteTime.substring(8).compareTo(isCrypto(h) ? "220000" : "150000") < 0)
+                    throw invalid("补记价格与估值日不符");
+            }
+            value = add(value, holdingValue(h));
+            cost = add(cost, holdingCost(h));
+        }
+        if (value != day.marketFen || cost != day.costFen || pending != day.unquotedCount)
+            throw invalid("历史持仓与当日合计不一致");
+    }
+
     private static void validate(State state) {
         if (state.accounts.size() > MAX_ACCOUNTS || state.holdings.size() > MAX_HOLDINGS || state.entries.size() > MAX_HISTORY || state.dailySnapshots.size() > MAX_DAILY_SNAPSHOTS) throw invalid("记录数量超出支持范围");
         Set<String> ids = new HashSet<>(); Set<String> positions = new HashSet<>();
@@ -758,6 +989,11 @@ public final class WealthStore {
             catch (DateTimeParseException error) { throw invalid("每日资产日期无效"); }
             if (daily.day.compareTo(previousDay) <= 0) throw invalid("每日资产记录须按日期递增且不可重复");
             timestamp(daily.recordedAt);
+            timestamp(daily.recoveredAt);
+            if (daily.recoveredAt > 0 && (dayAt(daily.recoveredAt).compareTo(daily.day) <= 0
+                    || daily.recordedAt != LocalDate.parse(daily.day).plusDays(1).atStartOfDay(RECORD_ZONE).toInstant().toEpochMilli() - 1
+                    || daily.incomeFen != 0 || daily.cashAdjustmentFen != 0 || daily.holdingAdjustmentFen != 0
+                    || !daily.sourcesKnown || daily.needsQuoteReview || daily.unquotedCount != 0)) throw invalid("补记日期或来源无效");
             timestamp(daily.quoteCorrectedAt);
             if (daily.quoteCorrectedAt > 0 && daily.quoteCorrectedAt < daily.recordedAt) throw invalid("行情回补时间早于原记录");
             if (!dayAt(daily.recordedAt).equals(daily.day)) throw invalid("每日资产日期与记录时间不一致");
@@ -773,6 +1009,7 @@ public final class WealthStore {
                 }
             }
             bounded(daily.unquotedCount, MAX_HOLDINGS, "未报价持仓数量");
+            validatePositions(daily);
             if (daily.oldestQuoteTime == null || (!daily.oldestQuoteTime.isEmpty() && !isValidQuoteTime(daily.oldestQuoteTime))) throw invalid("历史行情时间格式无效");
             previousDay = daily.day;
             previousSnapshot = daily;
@@ -788,7 +1025,9 @@ public final class WealthStore {
         } catch (ArithmeticException error) { throw invalid("金额超出支持范围"); }
     }
     private static long integer(JSONObject object, String key) throws JSONException {
-        Object value = object.get(key);
+        return integer(object.get(key), key);
+    }
+    private static long integer(Object value, String key) {
         if (!(value instanceof Integer) && !(value instanceof Long)) throw invalid("备份中的 " + key + " 必须为整数");
         return ((Number) value).longValue();
     }

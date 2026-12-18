@@ -73,11 +73,13 @@ def main():
                     "AssetTree",
                     "DisplayMoney",
                     "QuoteClient",
+                    "HistoryRecovery",
                 ]
             ],
             ROOT / "tests/AssetsV6Test.java",
             ROOT / "tests/AssetCalendarTest.java",
             ROOT / "tests/NavigationLayoutTest.java",
+            ROOT / "tests/HistoryRecoveryTest.java",
         )
         run(
             java,
@@ -132,6 +134,15 @@ def main():
                     "/system/bin",
                     "com.qianwang.privatewealth.AssetsV6Test",
                     remote + "/ledger",
+                )
+                run(
+                    *adb,
+                    "shell",
+                    "app_process",
+                    "-Djava.class.path=" + remote + "/tests.jar",
+                    "-Djava.io.tmpdir=" + remote,
+                    "/system/bin",
+                    "com.qianwang.privatewealth.HistoryRecoveryTest",
                 )
             finally:
                 run(*adb, "shell", "rm", "-rf", remote)

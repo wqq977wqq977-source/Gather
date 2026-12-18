@@ -22,6 +22,11 @@ docs/*
 !docs/FONTS.md
 !docs/releases/
 !docs/GUIDE.md
+!docs/design-preview/
+docs/design-preview/*
+!docs/design-preview/index.html
+!docs/design-preview/views.css
+!docs/design-preview/views.js
 !docs/assets/
 docs/assets/*
 !docs/assets/gather-hero.svg

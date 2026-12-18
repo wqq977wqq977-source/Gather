@@ -10,8 +10,8 @@ android {
         applicationId 'com.qianwang.privatewealth'
         minSdk 26
         targetSdk 35
-        versionCode 21
-        versionName '0.9.7'
+        versionCode 22
+        versionName '0.9.8'
     }
 
     compileOptions {
@@ -103,6 +103,8 @@ def ledgerTestClasses = layout.buildDirectory.dir('ledger-storage-check/classes'
 tasks.register('compileLedgerStorageChecks', JavaCompile) {
     source([
         file('src/main/java/com/qianwang/privatewealth/WealthStore.java'),
+        file('src/main/java/com/qianwang/privatewealth/HistoryRecovery.java'),
+        file('src/main/java/com/qianwang/privatewealth/QuoteClient.java'),
         file('src/main/java/com/qianwang/privatewealth/DisplayMoney.java'),
         file('src/main/java/com/qianwang/privatewealth/AssetSankey.java'),
         file('src/main/java/com/qianwang/privatewealth/DailyChangeText.java'),
@@ -110,6 +112,7 @@ tasks.register('compileLedgerStorageChecks', JavaCompile) {
         file('src/main/java/com/qianwang/privatewealth/NavigationLayout.java'),
         rootProject.file('tests/NavigationLayoutTest.java'),
         rootProject.file('tests/AssetCalendarTest.java'),
+        rootProject.file('tests/HistoryRecoveryTest.java'),
         rootProject.file('scripts/WealthDomainTests.java'),
         rootProject.file('tests/IncomeSourcesTest.java')
     ] + rootProject.fileTree('tests/jvm') { include '**/*.java' }.files)
@@ -135,6 +138,15 @@ tasks.register('calendarCheck', JavaExec) {
     mainClass = 'com.qianwang.privatewealth.AssetCalendarTest'
 }
 tasks.named('domainCheck') { dependsOn 'calendarCheck' }
+
+tasks.register('historyRecoveryCheck', JavaExec) {
+    group = 'verification'
+    description = 'Check missed-day recovery, historical quotes, provenance and stale results.'
+    dependsOn 'compileLedgerStorageChecks'
+    classpath = files(ledgerTestClasses, configurations.ledgerTestJson)
+    mainClass = 'com.qianwang.privatewealth.HistoryRecoveryTest'
+}
+tasks.named('domainCheck') { dependsOn 'historyRecoveryCheck' }
 
 tasks.register('navigationCheck', JavaExec) {
     group = 'verification'

@@ -5,6 +5,7 @@ import java.net.*;
 import java.math.*;
 import java.util.*;
 import java.util.regex.*;
+import java.util.function.BooleanSupplier;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
@@ -29,16 +30,20 @@ public final class QuoteClient {
         return prefix + digits;
     }
     public static Map<String, Quote> fetchStocks(Collection<String> codes) throws IOException {
+        return fetchStocks(codes, () -> true);
+    }
+    private static Map<String, Quote> fetchStocks(Collection<String> codes, BooleanSupplier active) throws IOException {
         LinkedHashSet<String> unique = new LinkedHashSet<>();
         for (String code : codes) unique.add(normalizeCode(code));
         if (unique.isEmpty()) return Collections.emptyMap();
         Map<String,Quote> all = new LinkedHashMap<>();
         List<String> items = new ArrayList<>(unique);
         for (int offset=0; offset<items.size(); offset+=50) {
+            if (!active.getAsBoolean()) throw new InterruptedIOException("行情更新已取消");
             String query = String.join(",", items.subList(offset, Math.min(offset+50, items.size())));
             HttpURLConnection con = (HttpURLConnection)new URL("https://qt.gtimg.cn/q=" + query).openConnection();
             con.setConnectTimeout(12000); con.setReadTimeout(12000); con.setInstanceFollowRedirects(false);
-            con.setRequestProperty("User-Agent", "Gather/0.9.6 (Android; personal portfolio)");
+            con.setRequestProperty("User-Agent", "Gather/0.9.8 (Android; personal portfolio)");
             try {
                 if(con.getResponseCode()!=200) throw new IOException("行情服务返回 " + con.getResponseCode());
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -54,9 +59,13 @@ public final class QuoteClient {
         return all;
     }
     public static Map<String,Quote> fetch(Collection<String> codes) throws IOException {
+        return fetch(codes, () -> true);
+    }
+    static Map<String,Quote> fetch(Collection<String> codes, BooleanSupplier active) throws IOException {
         List<String> stocks=new ArrayList<>(),coins=new ArrayList<>();for(String code:codes)if(code.startsWith("crypto:"))coins.add(WealthStore.normalizeCryptoCode(code));else stocks.add(code);
         Map<String,Quote> result=new LinkedHashMap<>();IOException failure=null;
-        try{result.putAll(fetchStocks(stocks));}catch(IOException e){failure=e;}
+        try{result.putAll(fetchStocks(stocks,active));}catch(IOException e){failure=e;}
+        if (!active.getAsBoolean()) throw new InterruptedIOException("行情更新已取消");
         if(!coins.isEmpty())try{List<String> ids=new ArrayList<>();for(String code:new LinkedHashSet<>(coins))ids.add(code.substring(7));String body=read("https://api.coingecko.com/api/v3/simple/price?ids="+String.join(",",ids)+"&vs_currencies=cny&include_24hr_change=true&include_last_updated_at=true");result.putAll(parseCrypto(body,coins));}catch(Exception e){failure=new IOException("数字货币行情暂时不可用",e);}
         if(result.isEmpty()&&!codes.isEmpty())throw failure==null?new IOException("未取得有效行情"):failure;return result;
     }
@@ -72,7 +81,7 @@ public final class QuoteClient {
         }catch(Exception ignored){/* One malformed coin does not invalidate other quotes. */}}catch(org.json.JSONException ignored){}return result;
     }
     public static String read(String url) throws IOException {
-        HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(false);c.setRequestProperty("User-Agent","Gather/0.9.6 Android");
+        HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(false);c.setRequestProperty("User-Agent","Gather/0.9.8 Android");
         try{if(c.getResponseCode()!=200)throw new IOException("数据服务返回 "+c.getResponseCode());ByteArrayOutputStream out=new ByteArrayOutputStream();try(InputStream in=c.getInputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1){out.write(b,0,n);if(out.size()>1024*1024)throw new IOException("响应过大");}}return new String(out.toByteArray(),java.nio.charset.StandardCharsets.UTF_8);}finally{c.disconnect();}
     }
     public static String[] fetchUsdRate() throws Exception {
