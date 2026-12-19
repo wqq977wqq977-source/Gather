@@ -10,7 +10,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
-/** A read-only, in-memory example portfolio shared by all five native layouts. */
+/** A read-only, in-memory example portfolio shared by all native layouts. */
 final class PreviewLedger {
     private PreviewLedger() {}
     private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");

@@ -8,6 +8,7 @@ import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
@@ -71,7 +72,7 @@ public final class ThemeInstrumentation extends Instrumentation {
         click("蓝色墨水");click("清屿");click("彩铅");
         check(theme().blueInk,"ink retained after switching");
         click("彩色铅笔");
-        check(SketchStyle.Look.values().length==5,"five theme choices");
+        check(SketchStyle.Look.values().length==7,"seven theme choices");
         for(SketchStyle.Look look:SketchStyle.Look.values()){
             String key=look.name().toLowerCase(Locale.ROOT);
             click(look.name);
@@ -85,7 +86,7 @@ public final class ThemeInstrumentation extends Instrumentation {
             check(find("添加资产")!=null,"account management");
             check(find("招商银行")!=null,"account list");
             shot(key);
-            if(look==SketchStyle.Look.BLUE)checkMasthead();
+            if(look==SketchStyle.Look.BLUE||look==SketchStyle.Look.TIDE)checkMasthead();
             switch(look){
                 case MINT:
                 case BLUE:
@@ -117,11 +118,54 @@ public final class ThemeInstrumentation extends Instrumentation {
                     checkSealYear();
                     click("涨跌幅");click("金额");click("上个月");checkSealYear();click("下个月");
                     break;
+                case AMBER:
+                    PortfolioMapView map=widget(root,PortfolioMapView.class);
+                    check(map!=null&&map.selected()==-1,"treemap begins at total");
+                    View cash=findPrefix("现金余额，542,300.36，占 42.2%");
+                    clickView(cash);
+                    check(cash.isSelected()&&map.selected()==0,"legend focuses cash");
+                    clickView(cash);check(map.selected()==-1,"cash clears");
+                    tapOrDrag(map,.88f,.88f,.96f);
+                    check(map.selected()==2,"bottom-right tile selects digital currency");
+                    tapOrDrag(map,.88f,.88f,.96f);check(map.selected()==-1,"tap again clears tile");
+                    ui(map::performClick);
+                    check(map.selected()==1 && findPrefix("证券持仓，594,100.00，占 46.2%").isSelected(),"map focuses securities");
+                    shot("amber-selected");
+                    click("查看分布");
+                    check((Integer)field("distributionMode")==0,"opens categories");
+                    page("总览");
+                    check(widget(root,PortfolioMapView.class).selected()==1,"selection restored");
+                    break;
+                case TIDE:
+                    DailyBarsView bars=widget(root,DailyBarsView.class);
+                    long todayDiff=sample.dailySnapshots.get(89).totalFen()-sample.dailySnapshots.get(88).totalFen();
+                    check(bars!=null&&bars.selected()==13&&bars.day().delta()==todayDiff,"current daily change");
+                    check(bars.rising()+bars.falling()+bars.level()==14,"includes prior boundary");
+                    tapOrDrag(bars,.05f,.51f,.45f);
+                    check(bars.selected()==7,"horizontal drag picks day");
+                    tapOrDrag(bars,.99f,.99f,.4f);check(bars.selected()==13,"select today");
+                    ui(bars::performClick);
+                    check(bars.selected()==0&&bars.day().date.toString().equals(field("tideDate")),"the first day");
+                    click("增减近 30 天");
+                    check(widget(root,DailyBarsView.class).selected()==16,"retains selected date in wider range");
+                    shot("tide-selected");
+                    click("增减近 7 天");
+                    check(widget(root,DailyBarsView.class).selected()==6&&field("tideDate")==null,"returns to latest");
+                    click("增减近 14 天");
+                    clickView(findPrefix(WealthStore.today()+"，当日变化，"));
+                    shot("tide-detail-dialog");back();
+                    checkSparseDays();
+                    clickView(findPrefix("上涨 "+bars.rising()+" 天，"));
+                    check((Integer)field("tab")==4&&WealthStore.today().equals(field("calendarSelected")),"daily chart opens calendar");
+                    page("总览");
+                    break;
             }
             click("隐藏金额");
             check(findPrefix("总资产 1,286,408")==null && !contains(root,"1,286,408")
                     && !contains(root,"654,200") && !contains(root,"+3,520"),"masked amounts "+key);
-            if(look==SketchStyle.Look.MOON)shot("moon-private");
+            check(widget(root,PortfolioMapView.class)==null&&widget(root,DailyBarsView.class)==null,"no private chart values");
+            check(!contains(root,"594,100")&&!contains(root,"42.2%")&&!contains(root,new DisplayMoney(false,"").signed(sample.dailySnapshots.get(89).totalFen()-sample.dailySnapshots.get(88).totalFen())),"private distribution and change");
+            shot(key+"-private");
             click("显示金额");
             clickView(find("招商银行，482,200.00，查看账户"));
             check(find("更新现金余额")!=null,"account "+key);
@@ -132,6 +176,15 @@ public final class ThemeInstrumentation extends Instrumentation {
             check(((String)field("calendarSelected")).endsWith("-01"),"calendar selection");
             click("回到本月");
             page("统计");click("类别");shot(key+"-statistics");
+            WealthCharts.DonutView pie=widget(root,WealthCharts.DonutView.class);
+            View bank=findPrefix("银行存款，482,200.00");
+            clickView(bank);
+            check(pie.getSelectedIndex()==1&&bank.isSelected(),"row selects ring");
+            ui(pie::performClick);
+            check(pie.getSelectedIndex()==2&&!bank.isSelected(),"ring selects next legend");
+            if(look==SketchStyle.Look.MINT){
+                ui(()->((android.widget.ScrollView)viewport).fullScroll(View.FOCUS_DOWN));shot("mint-distribution");
+            }
             clickView(findIn((View)field("body"),"账户",false));
             check((Integer)field("distributionMode")==1,"distribution mode");
             click("桑基图");click("按类别");
@@ -143,7 +196,8 @@ public final class ThemeInstrumentation extends Instrumentation {
             click("按账户");click("按类别");click("返回");
             page("持仓");shot(key+"-holdings");
             check(find("沪深300 ETF")!=null && find("比特币")!=null,"equity and crypto");
-            click("沪深300 ETF");shot(key+"-dialog");back();
+            click("沪深300 ETF");shot(key+"-dialog");
+            checkHoldingInfoRows();back();
             click("设置与备份");shot(key+"-settings");
             click("底部导航");shot(key+"-nav");click("返回");click("界面风格");
             check(root==field("root") && viewport==field("viewport"),"stable shell "+key);
@@ -151,6 +205,24 @@ public final class ThemeInstrumentation extends Instrumentation {
             check("star".equals(prefs.getString("navIcon_0","")) &&
                     "0,4,3,1".equals(prefs.getString("navOrder","")),"custom navigation intact");
         }
+        ui(()->prefs.edit().putBoolean("usd",true).putString("fxRate","7.25").putBoolean("redGains",true).apply());
+        for(SketchStyle.Look look:SketchStyle.Look.values()){
+            click(look.name);click("看总览");
+            DisplayMoney dollars=(DisplayMoney)field("money");
+            check(dollars.usd && contains(root,dollars.amount(sample.totalAssets())),"USD total "+look);
+            check(prefs.getBoolean("redGains",false),"color setting "+look);
+            if(look==SketchStyle.Look.TIDE){
+                DailyBarsView chart=widget(root,DailyBarsView.class);
+                check(chart.getContentDescription().toString().contains(" USD"),"dollar daily delta");
+                String delta=dollars.signed(chart.day().delta());
+                TextView number=(TextView)find(delta);
+                check(number!=null&&number.getCurrentTextColor()==(chart.day().delta()>0?theme().red:theme().green),"red gains color");
+                shot("tide-usd-red");
+            }
+            if(look==SketchStyle.Look.AMBER)shot("amber-usd");
+            page("持仓");openPicker();
+        }
+        ui(()->prefs.edit().putBoolean("usd",false).remove("fxRate").putBoolean("redGains",false).apply());
         click("月相");
         click("返回");check((Boolean)field("settingsPage"),"back to settings");
         click("返回");check((Integer)field("tab")==1,"returns to previous page");
@@ -161,11 +233,67 @@ public final class ThemeInstrumentation extends Instrumentation {
         check(theme().look==SketchStyle.Look.MOON && !((Boolean)field("preview")),"cold activity preference");
         for(SketchStyle.Look look:SketchStyle.Look.values()){
             openPicker();click(look.name);click("看总览");
+            shot(look.name().toLowerCase(Locale.ROOT)+"-empty");
             click("添加第一个账户");
             check((Boolean)field("editing"),"form opens "+look.name);
             shot(look.name().toLowerCase(Locale.ROOT)+"-form");back();
             check(!(Boolean)field("editing") && real.accounts.isEmpty(),"dismiss unmodified");
         }
+    }
+
+    private void tapOrDrag(View view,float startX,float endX,float y){
+        ui(()->{
+            long start=SystemClock.uptimeMillis();
+            int[] actions={MotionEvent.ACTION_DOWN,MotionEvent.ACTION_MOVE,MotionEvent.ACTION_UP};
+            for(int i=0;i<actions.length;i++){
+                MotionEvent event=MotionEvent.obtain(start,start+i*16,actions[i],
+                        (i==0?startX:endX)*view.getWidth(),y*view.getHeight(),0);
+                view.dispatchTouchEvent(event);
+                event.recycle();
+            }
+        });
+    }
+    private void checkSparseDays(){
+        java.time.LocalDate end=java.time.LocalDate.parse(WealthStore.today());
+        java.util.List<WealthStore.DailySnapshot> history=new java.util.ArrayList<>();
+        for(int i:new int[]{-3,-2,0}){
+            WealthStore.DailySnapshot d=new WealthStore.DailySnapshot();
+            d.day=end.plusDays(i).toString();d.cashFen=i==0?70000:60000;history.add(d);
+        }
+        ui(()->{
+            DisplayMoney usd=new DisplayMoney(true,"7.0");
+            DailyBarsView sparse=new DailyBarsView(a,theme(),usd,history,3,end,null,theme().green,theme().red);
+            check(sparse.day().gap()&&!sparse.day().comparable()&&sparse.day().delta()==0,"no return across gap");
+            check(sparse.level()==1&&sparse.rising()==0&&sparse.falling()==0,"only adjacent days count");
+            sparse.performClick();
+            check(sparse.day().comparable()&&sparse.getContentDescription().toString().contains("0.00 USD"),"flat USD update");
+            sparse.performClick();
+            check("无记录".equals(DailyBarsView.state(sparse.day())),"absent day");
+            PortfolioMapView single=new PortfolioMapView(a,theme(),new long[]{0,70000,0},usd);
+            single.performClick();
+            check(single.selected()==1&&single.getContentDescription().toString().contains("100.00 USD"),"one category in USD");
+            single.performClick();check(single.selected()==-1,"single category deselects");
+        });
+    }
+
+    private void checkHoldingInfoRows(){
+        ui(()->{
+            float scale=a.getResources().getDisplayMetrics().density;
+            int height=View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED);
+            int width=View.MeasureSpec.makeMeasureSpec(Math.round(278*scale),View.MeasureSpec.EXACTLY);
+            String[][] samples={{"单位成本 · CNY","3.77"},{"较昨收涨跌幅","-0.05%"},
+                    {"24 小时涨跌幅","-0.05%"},{"当前市值","90,000,000,000,000.00"}};
+            for(String[] sample:samples){
+                MainActivity.HoldingInfoRow row=a.new HoldingInfoRow(sample[0],sample[1]);
+                row.measure(width,height);row.layout(0,0,row.getMeasuredWidth(),row.getMeasuredHeight());
+                TextView key=(TextView)row.getChildAt(0),value=(TextView)row.getChildAt(1);
+                check(key.getLineCount()==1&&key.getLayout().getEllipsisCount(0)==0,"whole label "+sample[0]);
+                check(value.getRight()<=row.getWidth()&&value.getBottom()<=row.getHeight()&&
+                        value.getLayout().getLineEnd(value.getLineCount()-1)==sample[1].length(),"uncropped value "+sample[0]);
+                if(sample[1].length()<10)check(value.getLeft()>=key.getRight()&&value.getLineCount()==1,"one-line detail "+sample[0]);
+                else check(value.getTop()>=key.getBottom()||value.getLeft()>=key.getRight(),"large amount fits");
+            }
+        });
     }
 
     private void checkSealYear(){
@@ -199,10 +327,16 @@ public final class ThemeInstrumentation extends Instrumentation {
     }
     private void checkMasthead(){
         View amount=findPrefix("总资产 1,286,408");
-        check(amount!=null,"blue amount visible");
+        check(amount!=null,"masthead amount present");
+        // Compact landscape has a horizontal row inside the full-width colored masthead.
         View hero=(View)amount.getParent();
+        while(hero.getParent()!=field("body")&&hero.getParent() instanceof View){
+            hero=(View)hero.getParent();
+        }
         android.graphics.Rect rect=new android.graphics.Rect();
-        check(hero.getGlobalVisibleRect(rect)&&rect.width()==viewport.getWidth(),"full width blue header");
+        check(hero.getParent()==field("body")&&hero.getBackground()!=null
+                &&hero.getGlobalVisibleRect(rect)&&rect.width()==viewport.getWidth()
+                &&amount.getGlobalVisibleRect(rect)&&rect.width()==amount.getWidth(),"full width masthead and visible amount");
     }
     private void checkGrid(){
         // The first full week has both an outer Monday and an outer Sunday.
@@ -210,7 +344,12 @@ public final class ThemeInstrumentation extends Instrumentation {
         for(int i=8;i<=14;i++){
             View day=findPrefix(month+String.format(Locale.ROOT,"-%02d，",i));
             android.graphics.Rect rect=new android.graphics.Rect();
-            check(day!=null && day.getGlobalVisibleRect(rect) && rect.width()==day.getWidth(),"uncropped day "+i);
+            check(day!=null,"day present "+i);
+            if(!day.getGlobalVisibleRect(rect)){
+                // In landscape a complete week may initially be below the fold.
+                ui(()->day.requestRectangleOnScreen(new android.graphics.Rect(0,0,day.getWidth(),day.getHeight()),true));
+            }
+            check(day.getGlobalVisibleRect(rect)&&rect.width()==day.getWidth(),"uncropped day "+i);
         }
     }
     private String contents(WealthStore store)throws Exception{

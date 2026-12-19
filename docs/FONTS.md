@@ -1,6 +1,6 @@
 # Bundled fonts
 
-The five native themes work offline. 清屿, 月相 and 蓝调 use Android's sans-serif text and bundled Manrope for values. 朱印 uses the platform serif family with Android's local Chinese fallback. 彩铅 uses LXGW WenKai and Patrick Hand with either pencil or blue ink.
+The seven native themes work offline. 清屿, 月相, 蓝调, 琥珀 and 潮汐 use Android's sans-serif text and bundled Manrope for values. 朱印 uses the platform serif family with Android's local Chinese fallback. 彩铅 uses LXGW WenKai and Patrick Hand with either pencil or blue ink.
 
 ## Manrope
 

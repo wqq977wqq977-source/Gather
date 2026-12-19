@@ -185,7 +185,7 @@ public final class WealthCharts {
             for (int i = 0; i < 3; i++) {
                 float y = plot.bottom - i * plot.height() / 2;
                 configureStroke(line, dp(1));
-                if (compact) paint.setPathEffect(new DashPathEffect(new float[]{dp(3),dp(4)},0));
+                if (compact) paint.setAlpha(i==0?205:142);
                 canvas.drawLine(plot.left, y, plot.right, y, paint);
                 if (compact) continue;
                 configureText(10, figures, muted);
@@ -194,9 +194,9 @@ public final class WealthCharts {
                         y - (metrics.ascent + metrics.descent) / 2, paint);
             }
             drawDateLabels(canvas, metrics);
-            if (points.size()>1 && !style.pencil && !style.seal) drawArea(canvas);
+            if (points.size()>1 && !style.seal) drawArea(canvas);
 
-            if (selectedIndex >= 0 && points.size() > 1) {
+            if (selectedIndex >= 0 && points.size() > 1 && (!compact || selectedIndex!=points.size()-1)) {
                 configureStroke(line, dp(1));
                 if (compact) {
                     paint.setColor(accent);
@@ -206,7 +206,7 @@ public final class WealthCharts {
                 canvas.drawLine(xAt(selectedIndex), plot.top, xAt(selectedIndex), plot.bottom, paint);
             }
             for (int i = 1; i < points.size(); i++) {
-                configureStroke(accent, dp(2));
+                configureStroke(accent, dp(compact?2.35f:style.seal?1.7f:2.1f));
                 paint.setStrokeCap(Paint.Cap.ROUND);
                 if (points.get(i).epochDay - points.get(i - 1).epochDay > 1) paint.setPathEffect(gapDash);
                 canvas.drawLine(xAt(i - 1), yAt(i - 1), xAt(i), yAt(i), paint);
@@ -218,12 +218,13 @@ public final class WealthCharts {
             for (int i = 0; i < points.size(); i++) {
                 boolean gapEnd = (i > 0 && points.get(i).epochDay - points.get(i - 1).epochDay > 1)
                         || (i + 1 < points.size() && points.get(i + 1).epochDay - points.get(i).epochDay > 1);
-                if ((!compact && points.size() <= 12) || gapEnd) canvas.drawCircle(xAt(i), yAt(i), dp(2.3f), paint);
+                if (points.size() <= 12 || gapEnd || (compact && i==0))
+                    canvas.drawCircle(xAt(i), yAt(i), dp(2.3f), paint);
             }
             if (selectedIndex >= 0) {
                 paint.setColor(accent);
                 float x = xAt(selectedIndex), y = yAt(selectedIndex);
-                paint.setAlpha(42);
+                paint.setAlpha(50);
                 canvas.drawCircle(x, y, dp(6), paint);
                 paint.setColor(style.paper);
                 canvas.drawCircle(x, y, dp(4.4f), paint);
@@ -247,7 +248,9 @@ public final class WealthCharts {
                     area.moveTo(xAt(start),plot.bottom);
                     for(int j=start;j<i;j++) area.lineTo(xAt(j),yAt(j));
                     area.lineTo(xAt(i-1),plot.bottom);
-                    area.close(); canvas.drawPath(area,paint);
+                    area.close();
+                    if(style.pencil)SketchStyle.pencilFill(canvas,area,accent,density,21);
+                    else canvas.drawPath(area,paint);
                 }
                 start=i;
             }
@@ -555,7 +558,7 @@ public final class WealthCharts {
                 double angle = Math.toRadians(selectedMiddle);
                 float outer = radius + stroke / 2;
                 paint.setColor(slices.get(selectedIndex).color);
-                paint.setStrokeWidth(dp(2)); paint.setStrokeCap(Paint.Cap.ROUND);
+                paint.setStrokeWidth(dp(3)); paint.setStrokeCap(Paint.Cap.ROUND);
                 canvas.drawLine(cx + (float) Math.cos(angle) * (outer + dp(2)),
                         cy + (float) Math.sin(angle) * (outer + dp(2)),
                         cx + (float) Math.cos(angle) * (outer + dp(5)),
@@ -620,6 +623,8 @@ public final class WealthCharts {
             }
             paint.setStyle(Paint.Style.FILL); paint.setColor(ink); paint.setTypeface(figures);
             paint.setTextSize(sp(percent.length() > 5 ? 18 : getWidth() < dp(150) ? 20 : 22)); paint.setTextAlign(Paint.Align.CENTER);
+            float measured=paint.measureText(percent);
+            if(measured>maxWidth)paint.setTextSize(paint.getTextSize()*maxWidth/measured);
             Paint.FontMetrics numberMetrics = paint.getFontMetrics();
             float labelHeight = labelMetrics.descent - labelMetrics.ascent;
             float numberHeight = numberMetrics.descent - numberMetrics.ascent;

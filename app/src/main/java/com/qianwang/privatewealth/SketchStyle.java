@@ -15,7 +15,9 @@ public final class SketchStyle {
         MOON(3, "月相", "资产配置"),
         PENCIL(0, "彩铅", "手绘分流"),
         SEAL(4, "朱印", "涨跌月历"),
-        BLUE(5, "蓝调", "持仓速览");
+        BLUE(5, "蓝调", "持仓速览"),
+        AMBER(6, "琥珀", "资产版图"),
+        TIDE(7, "潮汐", "每日增减");
 
         final int key;
         final String name, focus;
@@ -33,7 +35,8 @@ public final class SketchStyle {
     }
 
     final Look look;
-    final boolean blueInk, night, pencil, seal, blue;
+    final boolean blueInk, night, pencil, seal, blue, amber, tide, moon;
+    final int heading, primaryText, chartSurface, indicator;
     final int paper, surface, ink, muted, line, accent, pale, red, green, onAccent;
     final Typeface body, digits, headline;
     private final int[] series;
@@ -60,7 +63,10 @@ public final class SketchStyle {
         pencil = look == Look.PENCIL;
         seal = look == Look.SEAL;
         blue = look == Look.BLUE;
-        night = look == Look.MOON || (c.getResources().getConfiguration().uiMode
+        amber = look == Look.AMBER;
+        tide = look == Look.TIDE;
+        moon = look == Look.MOON;
+        night = moon || (c.getResources().getConfiguration().uiMode
                 & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         body = pencil ? handwriting(c) : seal ? Typeface.SERIF : Typeface.DEFAULT;
         digits = pencil ? numerals(c) : seal ? Typeface.SERIF : manrope(c, false);
@@ -93,6 +99,28 @@ public final class SketchStyle {
                 series = night ? new int[]{0xffebc585,0xfff99b84,0xff9bc8b7,0xffadb4d4,0xffe9acc6,0xffc7ce9c}
                         : new int[]{0xffb98b45,0xffa63723,0xff53786e,0xff667395,0xffa95c80,0xff838440};
                 break;
+            case AMBER:
+                paper = night ? 0xff261f18 : 0xfffff9ee;
+                surface = night ? 0xff352c23 : 0xfffffdfa;
+                ink = night ? 0xfffff3de : 0xff332313;
+                muted = night ? 0xffd7c1a8 : 0xff705b46;
+                line = night ? 0xff544435 : 0xffebdbc6;
+                accent = night ? 0xffffc267 : 0xff954600;
+                pale = night ? 0xff543719 : 0xffffe7bb;
+                series = night ? new int[]{0xffffc257,0xff75c8b3,0xffe5a58c,0xffb5affb,0xfff5846e,0xffacc6d3}
+                        : new int[]{0xffdf9420,0xff17665c,0xffa44c78,0xff7263a8,0xffc5573b,0xff5888a1};
+                break;
+            case TIDE:
+                paper = night ? 0xff0a232c : 0xfff4fbfc;
+                surface = night ? 0xff11333e : 0xffffffff;
+                ink = night ? 0xffe9fcff : 0xff0b3341;
+                muted = night ? 0xffa2cbd2 : 0xff456674;
+                line = night ? 0xff27515c : 0xffcde3e7;
+                accent = night ? 0xff76e6ec : 0xff006779;
+                pale = night ? 0xff154957 : 0xffd0f2f5;
+                series = night ? new int[]{0xff6bd5e2,0xff85a9ff,0xffffcc83,0xffbfabfd,0xfff699a2,0xff75dfbc}
+                        : new int[]{0xff1b969c,0xff2462aa,0xffdc9146,0xff8265b6,0xffc65777,0xff388768};
+                break;
             case BLUE:
                 paper = night ? 0xff10192a : 0xfff8faff;
                 surface = night ? 0xff1b2840 : 0xffffffff;
@@ -119,13 +147,41 @@ public final class SketchStyle {
         red = night ? 0xffff999f : seal ? 0xffa8301d : 0xffb52b35;
         green = night ? 0xff89e4ba : seal ? 0xff206044 : 0xff006b4a;
         onAccent = night ? paper : Color.WHITE;
+        heading = blue ? 0xffffffff : tide ? (night ? 0xffd9fbff : 0xff073f4b) : ink;
+        primaryText = pencil ? ink : onAccent;
+        chartSurface = pencil || moon ? surface : mix(paper, accent, night ? .09f : .052f);
+        indicator = pencil && blueInk ? mix(paper, accent, .20f) : pale;
     }
 
-    int masthead() { return blue ? (night ? 0xff19377e : 0xff1745bb) : paper; }
-    int onMasthead() { return blue ? Color.WHITE : ink; }
+    static int mix(int base, int tint, float fraction) {
+        int r = Math.round(Color.red(base)*(1-fraction)+Color.red(tint)*fraction);
+        int g = Math.round(Color.green(base)*(1-fraction)+Color.green(tint)*fraction);
+        int b = Math.round(Color.blue(base)*(1-fraction)+Color.blue(tint)*fraction);
+        return Color.rgb(r,g,b);
+    }
+    int masthead() {
+        if (tide) return night ? 0xff103d47 : 0xffd5f4f5;
+        return blue ? (night ? 0xff173772 : 0xff1646bc) : paper;
+    }
+    int onMasthead() { return heading; }
+    int mapFill(int index) {
+        if (index == 0) return night ? 0xffefb64d : 0xffffc65c;
+        if (index == 1) return night ? 0xff16574f : 0xff144940;
+        return night ? 0xff963f2d : 0xfff5a486;
+    }
+    int mapInk(int index) {
+        return index == 1 || (index == 2 && night) ? 0xfffff9ee : 0xff35210f;
+    }
+    int selectionFill() { return amber ? ink : tide ? accent : indicator; }
+    int selectionInk() { return amber ? paper : tide ? onAccent : accent; }
     int chartColor(int index) { return series[index % series.length]; }
     int[] colors() { return series.clone(); }
-    float radius(float requested) { return seal ? Math.min(3, requested) : requested; }
+    float radius(float requested) {
+        if (seal) return Math.min(3, requested);
+        if (amber) return Math.min(7, requested);
+        if (tide || moon) return Math.min(24, requested * 1.35f);
+        return requested;
+    }
     String label() { return blueInk ? "彩铅 · 蓝墨" : look.name; }
 
     private static Typeface handwriting(Context c) {

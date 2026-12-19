@@ -112,6 +112,9 @@ public class MainActivity extends Activity {
             overviewDays=saved.getInt("overviewDays",30);
             distributionMode=saved.getInt("distributionMode",0);
             moonAccount=saved.getString("moonAccount");
+            amberFocus=saved.getInt("amberFocus",-1);
+            tideDays=saved.getInt("tideDays",14);
+            tideDate=saved.getString("tideDate");
         }
         palette();
         if(saved!=null&&saved.getBoolean("preview",false)){
@@ -131,7 +134,7 @@ public class MainActivity extends Activity {
         handler.postDelayed(ticker,60000);
     }
     @Override protected void onPause(){super.onPause();app.listeners.remove(onUpdate);app.backup.listen(null);if(backupConfirmation!=null){backupConfirmation.dismiss();backupConfirmation=null;}if(backupProgress!=null){backupProgress.dismiss();backupProgress=null;}handler.removeCallbacks(ticker);}
-    @Override protected void onSaveInstanceState(Bundle out){out.putBoolean("appearancePage",appearancePage);out.putInt("overviewDays",overviewDays);out.putInt("distributionMode",distributionMode);out.putString("moonAccount",moonAccount);out.putBoolean("settingsPage",settingsPage);out.putBoolean("navigationSettingsPage",navigationSettingsPage);out.putBoolean("choosingBackup",choosingBackup);out.putStringArrayList("sankeyPath",sankeyPath);out.putBoolean("sankeyPage",sankeyPage);out.putString("sankeyAccountKey",sankeyAccountKey);out.putInt("sankeyCategory",sankeyCategory);out.putInt("statisticsDays",statisticsDays);out.putString("calendarMonth",calendarMonth.toString());out.putString("calendarSelected",calendarSelected);out.putBoolean("followToday",followToday);out.putBoolean("calendarPercent",calendarPercent);out.putBoolean("preview",preview);out.putInt("tab",tab);out.putString("detail",detailId);super.onSaveInstanceState(out);}
+    @Override protected void onSaveInstanceState(Bundle out){out.putBoolean("appearancePage",appearancePage);out.putInt("overviewDays",overviewDays);out.putInt("distributionMode",distributionMode);out.putString("moonAccount",moonAccount);out.putInt("amberFocus",amberFocus);out.putInt("tideDays",tideDays);out.putString("tideDate",tideDate);out.putBoolean("settingsPage",settingsPage);out.putBoolean("navigationSettingsPage",navigationSettingsPage);out.putBoolean("choosingBackup",choosingBackup);out.putStringArrayList("sankeyPath",sankeyPath);out.putBoolean("sankeyPage",sankeyPage);out.putString("sankeyAccountKey",sankeyAccountKey);out.putInt("sankeyCategory",sankeyCategory);out.putInt("statisticsDays",statisticsDays);out.putString("calendarMonth",calendarMonth.toString());out.putString("calendarSelected",calendarSelected);out.putBoolean("followToday",followToday);out.putBoolean("calendarPercent",calendarPercent);out.putBoolean("preview",preview);out.putInt("tab",tab);out.putString("detail",detailId);super.onSaveInstanceState(out);}
     @Override public void onBackPressed(){if(settingsPage){leaveSettings();}else if(detailId!=null){detailId=null;render();}else if(sankeyPage){if(!sankeyPath.isEmpty())sankeyPath.remove(sankeyPath.size()-1);else sankeyPage=false;sankeyAccountKey=null;render();}else if(tab!=navOrder()[0]){tab=navOrder()[0];render();}else if(preview)exitPreview();else super.onBackPressed();}
     @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused)applySystemBars(getWindow());}
     private void applySystemBars(Window window){
@@ -197,7 +200,7 @@ public class MainActivity extends Activity {
         root.invalidate();
         int side=gutter();
         boolean front=onOverview();
-        body.setPadding(side,dp(front?(sketch.blue||sketch.look==SketchStyle.Look.MOON?0:14):16),side,dp(28));
+        body.setPadding(side,dp(front?(sketch.blue||sketch.tide||sketch.moon?0:14):16),side,dp(28));
         getWindow().setBackgroundDrawable(new ColorDrawable(bg));
         getWindow().setStatusBarColor(Color.TRANSPARENT);
         getWindow().setNavigationBarColor(bg);
@@ -210,6 +213,12 @@ public class MainActivity extends Activity {
     private boolean onOverview() {
         return !settingsPage && !sankeyPage && detailId == null && tab == 0;
     }
+    private boolean shortLandscape(){
+        return wide&&getResources().getConfiguration().screenHeightDp<520;
+    }
+    private boolean needsRoom(){
+        return getResources().getConfiguration().screenWidthDp<375||getResources().getConfiguration().fontScale>1.1f;
+    }
     private int gutter() {
         int width=getResources().getConfiguration().screenWidthDp-(wide&&!settingsPage?92:0);
         return dp(Math.max((width-580)/2, width<360 ? 14 : sketch.seal ? 19 : 22));
@@ -220,7 +229,7 @@ public class MainActivity extends Activity {
         ScreenRoot() { super(MainActivity.this); setOrientation(VERTICAL); setWillNotDraw(false); }
         @Override protected void onDraw(Canvas c) {
             super.onDraw(c);
-            if(sketch.blue) {
+            if(sketch.blue||sketch.tide) {
                 Paint paint=new Paint(); paint.setColor(sketch.masthead());
                 c.drawRect(0,0,getWidth(),getPaddingTop(),paint);
             }
@@ -238,6 +247,8 @@ public class MainActivity extends Activity {
             case PENCIL: return "我的资产手帐";
             case MOON: return "资产构成";
             case SEAL: return "资产月历";
+            case AMBER: return "资产版图";
+            case TIDE: return "每日增减";
             default: return "Gather";
         }
     }
@@ -261,10 +272,12 @@ public class MainActivity extends Activity {
         boolean back=settingsPage||detailId!=null||sankeyPage;
         int side=gutter(), color=sketch.onMasthead();
         top.setPadding(Math.max(0,side-(back?dp(14):0)),dp(4),Math.max(0,side-dp(13)),dp(4));
-        if(sketch.blue)top.setBackgroundColor(sketch.masthead());
+        if(sketch.blue||sketch.tide)top.setBackgroundColor(sketch.masthead());
         if(back)top.addView(iconButton("back","返回",color,this::onBackPressed));
-        if(front && sketch.look==SketchStyle.Look.MINT){
-            top.addView(new Icon(this,"mint",accent),new LinearLayout.LayoutParams(dp(21),dp(23)));
+        if(!back&&!sketch.seal&&(!preview||tab!=1||getResources().getConfiguration().screenWidthDp>=395)){
+            String mark=sketch.moon?"phase":sketch.blue?"marketMark":sketch.tide?"tideMark":
+                    sketch.amber?"mapMark":sketch.pencil?"pencilMark":"mint";
+            top.addView(new Icon(this,mark,sketch.blue?color:accent),new LinearLayout.LayoutParams(dp(22),dp(22)));
             top.addView(new Space(this),new LinearLayout.LayoutParams(dp(7),1));
         }
         LinearLayout label=row();
@@ -302,7 +315,8 @@ public class MainActivity extends Activity {
         } else if(!settingsPage) {
             if(preview) {
                 TextView demo=textAction("示例",this::exitPreview);
-                demo.setTextColor(sketch.blue?color:muted);
+                demo.setTextColor(sketch.blue?color:ink);
+                demo.setBackground(insetShape(SketchStyle.mix(sketch.masthead(),color,.09f),9,2,10));
                 demo.setContentDescription("示例预览，点击退出，示例不计入你的资产");
                 demo.setPadding(dp(5),0,dp(5),0);
                 top.addView(demo);
@@ -351,12 +365,21 @@ public class MainActivity extends Activity {
                 sealOverview();
                 break;
             case BLUE:
-                totalBlock();positionsOverview();overviewTrend(110);
+                totalBlock();positionsOverview();overviewTrend(124);
+                break;
+            case AMBER:
+                totalBlock();amberOverview();
+                break;
+            case TIDE:
+                totalBlock();tideOverview();
                 break;
         }
-        if(sketch.look!=SketchStyle.Look.MINT)section("我的账户","添加资产",this::addAssetMenu);
-        int index=0;
-        for(WealthStore.Account a:store.accounts)accountRow(a,index++);
+        if(!sketch.moon){
+            if(sketch.look!=SketchStyle.Look.MINT)section("我的账户","添加资产",this::addAssetMenu);
+            int index=0;
+            long total=store.totalAssets();
+            for(WealthStore.Account a:store.accounts)accountRow(a,index++,total);
+        }
         space(body,10);
         LinearLayout actions=row();
         actions.setGravity(Gravity.CENTER);
@@ -366,20 +389,171 @@ public class MainActivity extends Activity {
             actions.addView(textAction("资金划转",this::transferForm));
         }
         body.addView(actions);
-        space(body,22);
-        LinearLayout split=row();
-        split.addView(metric("资金余额",amount(store.totalCash()),ink),weight());
-        split.addView(metric("持仓市值",amount(store.totalMarketValue()),ink),weight());
-        body.addView(split);
+        if(!sketch.amber){
+            space(body,22);
+            LinearLayout split=row();
+            split.addView(metric("资金余额",amount(store.totalCash()),ink),weight());
+            split.addView(metric("持仓市值",amount(store.totalMarketValue()),ink),weight());
+            body.addView(split);
+        }
         if(!store.holdings.isEmpty()){
             space(body,22);marketMetrics();
             if(!sketch.blue)quoteLine();
         }
     }
 
+    private void amberOverview(){
+        frontSection("资产构成","查看分布",()->{distributionMode=0;showDistributionAtSelection();});
+        if(hidden){
+            privacyRow();
+            return;
+        }
+        AssetSankey allocation=AssetSankey.build(store.accounts,store.holdings);
+        long[] values={store.totalCash(),allocation.categoryValue(1),allocation.categoryValue(4)};
+        long total=store.totalAssets();
+        if(total<=0){
+            body.addView(text("有余额或持仓后，这里会显示资产构成。",14,muted,false));
+            return;
+        }
+        PortfolioMapView map=new PortfolioMapView(this,sketch,values,money);
+        body.addView(map,new LinearLayout.LayoutParams(-1,dp(shortLandscape()?157:wide?242:208)));
+        space(body,9);
+        LinearLayout[] rows=new LinearLayout[values.length];
+        Consumer<Integer> focus=category->{
+            map.select(category);
+            amberFocus=map.selected();
+            for(int i=0;i<rows.length;i++){
+                if(rows[i]==null)continue;
+                boolean active=amberFocus==i;
+                rows[i].setSelected(active);
+                rows[i].setBackground(active?shape(pale,7):selectable());
+            }
+        };
+        for(int i=0;i<values.length;i++){
+            if(values[i]<=0)continue;
+            final int index=i;
+            LinearLayout item=rows[i]=row();
+            item.setGravity(Gravity.CENTER_VERTICAL);
+            item.setPadding(dp(8),dp(4),dp(8),dp(4));item.setMinimumHeight(dp(52));
+            View key=new View(this);key.setBackground(shape(sketch.mapFill(i),3));
+            item.addView(key,new LinearLayout.LayoutParams(dp(13),dp(13)));
+            TextView name=text(PortfolioMapView.LABELS[i],14,ink,true);
+            name.setPadding(dp(9),0,dp(5),0);
+            item.addView(name);
+            TextView value=number(amount(values[i]),17,ink);
+            fit(value,10,17);value.setGravity(Gravity.END);
+            item.addView(value,weight());
+            String share=AssetTree.share(values[i],total);
+            TextView part=number(share,14,muted);fit(part,10,14);part.setGravity(Gravity.END);part.setPadding(dp(6),0,0,0);
+            item.addView(part,new LinearLayout.LayoutParams(dp(67),-2));
+            item.setContentDescription(PortfolioMapView.LABELS[i]+"，"+amount(values[i])+"，占 "+share);
+            item.setOnClickListener(v->focus.accept(amberFocus==index?-1:index));
+            item.setFocusable(true);
+            body.addView(item);
+        }
+        map.setListener(index->focus.accept(index));
+        focus.accept(amberFocus);
+    }
+
+    private void privacyRow(){
+        TextView reveal=textAction("金额已隐藏 · 点击显示",()->{
+            hidden=false;getPreferences(0).edit().putBoolean("hide",false).apply();render();
+        });
+        reveal.setBackground(shape(sketch.chartSurface,12));
+        reveal.setMinimumHeight(dp(68));
+        body.addView(reveal);
+    }
+
+    private void tideOverview(){
+        if(hidden){privacyRow();return;}
+        LinearLayout panel=column();body.addView(panel);
+        tideContent(panel);
+    }
+
+    private void tideContent(LinearLayout panel){
+        LocalDate today=LocalDate.parse(WealthStore.today());
+        DailyBarsView chart=new DailyBarsView(this,sketch,money,store.dailySnapshots,
+                tideDays,today,tideDate,changeColor(1),changeColor(-1));
+        LinearLayout ranges=row();ranges.setGravity(Gravity.CENTER_VERTICAL);
+        TextView rangeTitle=sectionTitle("变化明细");fit(rangeTitle,12,17);
+        ranges.addView(rangeTitle,weight());
+        for(int days:new int[]{7,14,30}){
+            TextView b=textAction(days+" 天",()->{
+                if(days==tideDays)return;
+                tideDays=days;
+                panel.removeAllViews();tideContent(panel);
+            });
+            b.setPadding(dp(8),0,dp(8),0);
+            styleChoice(b,days==tideDays,7);
+            b.setContentDescription("增减近 "+days+" 天");
+            ranges.addView(b);
+        }
+        panel.addView(ranges);
+        LinearLayout current=row();current.setMinimumHeight(dp(shortLandscape()?48:55));current.setGravity(Gravity.CENTER_VERTICAL);
+        TextView date=text("",14,ink,true), amount=number("",21,ink), change=number("",14,ink);
+        fit(date,11,14);fit(amount,11,21);fit(change,10,14);
+        amount.setGravity(Gravity.END);change.setGravity(Gravity.END);
+        current.addView(date,new LinearLayout.LayoutParams(0,-2,.70f));
+        current.addView(amount,new LinearLayout.LayoutParams(0,-2,1.12f));
+        change.setPadding(dp(6),0,0,0);
+        current.addView(change,new LinearLayout.LayoutParams(0,-2,.62f));
+        current.addView(new Icon(this,"chevronRight",accent),new LinearLayout.LayoutParams(dp(18),dp(18)));
+        current.setBackground(selectable());
+        current.setOnClickListener(v->{
+            AssetCalendar.Day d=chart.day();
+            if(d.current!=null)snapshotInfo(d.current);
+            else openCalendarDay(d.date);
+        });
+        Runnable show=()->{
+            AssetCalendar.Day d=chart.day();
+            tideDate=today.equals(d.date)?null:d.date.toString();
+            date.setText(d.date.format(DateTimeFormatter.ofPattern("M 月 d 日",Locale.CHINA)));
+            String state=DailyBarsView.state(d);
+            amount.setText(d.comparable()?signed(d.delta()):state);
+            amount.setTextColor(changeColor(d.delta()));
+            change.setText(d.comparable()?changePercent(d.previous.totalFen(),d.current.totalFen()):"");
+            change.setTextColor(changeColor(d.delta()));
+            current.setContentDescription(chart.getContentDescription()+(d.current!=null?"，查看记录":"，查看日历"));
+        };
+        chart.setListener(index->show.run());show.run();
+        panel.addView(current);
+        panel.addView(chart,new LinearLayout.LayoutParams(-1,dp(shortLandscape()?138:wide?218:180)));
+        space(panel,8);
+        addDayCounts(panel,chart.rising(),chart.falling(),chart.level(),()->openCalendarDay(chart.day().date));
+    }
+
+    private void openCalendarDay(LocalDate day){
+        calendarMonth=YearMonth.from(day);calendarSelected=day.toString();
+        followToday=calendarSelected.equals(WealthStore.today())&&!store.dailySnapshots.isEmpty()
+                &&calendarSelected.equals(store.dailySnapshots.get(store.dailySnapshots.size()-1).day);
+        tab=4;render();
+    }
+
+    private void addDayCounts(LinearLayout target,int up,int down,int equal,Runnable action){
+        LinearLayout totals=row();totals.setGravity(Gravity.CENTER_VERTICAL);
+        totals.setMinimumHeight(dp(48));
+        String[] names={"上涨","下跌","持平"};
+        int[] counts={up,down,equal};
+        for(int i=0;i<3;i++){
+            TextView label=text(names[i]+" "+counts[i]+" 天",13,changeColor(i==0?1:i==1?-1:0),true);
+            label.setGravity(Gravity.CENTER);fit(label,10,13);
+            totals.addView(label,weight());
+        }
+        if(action!=null){
+            totals.setOnClickListener(v->action.run());
+            totals.setContentDescription("上涨 "+up+" 天，下跌 "+down+" 天，持平 "+equal+" 天，查看日历");
+            totals.addView(new Icon(this,"chevronRight",accent),new LinearLayout.LayoutParams(dp(18),dp(18)));
+        }
+        totals.setBackground(shape(sketch.chartSurface,12));
+        target.addView(totals);
+    }
+
     private void showStatistics(){tab=3;statisticsDays=30;render();}
     private void showDistribution(){
-        distributionMode=1;showStatistics();
+        distributionMode=1;showDistributionAtSelection();
+    }
+    private void showDistributionAtSelection(){
+        showStatistics();
         if(distributionAnchor!=null){
             View selected=distributionAnchor;
             viewport.post(()->{if(distributionAnchor==selected&&tab==3&&!settingsPage)viewport.scrollTo(0,selected.getTop());});
@@ -388,25 +562,45 @@ public class MainActivity extends Activity {
     private void showFlow(){
         sankeyPage=true;sankeyPath.clear();sankeyAccountKey=null;sankeyCategory=-1;render();
     }
+    private TextView sectionTitle(String title){
+        TextView name=text(title,sketch.pencil?21:17,ink,true);
+        if(sketch.pencil){
+            name.setBackground(new Highlight(name));
+            name.setPadding(0,dp(1),dp(3),dp(3));
+        }else if(sketch.seal)name.setLetterSpacing(.055f);
+        if(Build.VERSION.SDK_INT>=28)name.setAccessibilityHeading(true);
+        return name;
+    }
+
     private void frontSection(String title,String action,Runnable run){
         LinearLayout header=row();header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView name=text(title,sketch.pencil?21:17,ink,true);
-        if(sketch.pencil) {
-            name.setBackground(new Highlight());
-            name.setPadding(0,dp(1),dp(3),dp(3));
+        header.addView(sectionTitle(title));
+        header.addView(new Space(this),weight());
+        if(action!=null){
+            TextView more=textAction(action,run);
+            more.setPadding(dp(8),0,dp(3),0);
+            header.addView(more);
+            header.addView(new Icon(this,"chevronRight",accent),new LinearLayout.LayoutParams(dp(14),dp(14)));
         }
-        header.addView(name);header.addView(new Space(this),weight());
-        TextView more=textAction(action,run);more.setPadding(dp(8),0,dp(3),0);
-        header.addView(more);header.addView(new Icon(this,"chevronRight",accent),new LinearLayout.LayoutParams(dp(14),dp(14)));
-        header.setOnClickListener(v->run.run());body.addView(header);
+        body.addView(header);
+    }
+
+    private void styleChoice(TextView option,boolean selected,int inset){
+        option.setSelected(selected);
+        option.setTextColor(selected?sketch.selectionInk():muted);
+        option.setBackground(selected?insetShape(sketch.selectionFill(),10,1,inset):selectable());
     }
 
     private final class Highlight extends ColorDrawable {
+        final TextView owner;
+        Highlight(TextView title){owner=title;}
         @Override public void draw(Canvas canvas){
             Rect r=getBounds();Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
             p.setColor(sketch.blueInk?sketch.chartColor(0):sketch.night?0xff80582f:0xffffdd86);
-            canvas.save();canvas.rotate(-2,r.centerX(),r.bottom);
-            canvas.drawOval(0,r.bottom-dp(9),r.right,r.bottom-dp(1),p);canvas.restore();
+            float end=Math.min(r.width(),owner.getPaint().measureText(owner.getText().toString())+dp(4));
+            if(sketch.blueInk)p.setColor(blendColor(bg,sketch.chartColor(0),.38f));
+            canvas.save();canvas.rotate(-2,end/2,r.bottom);
+            canvas.drawOval(0,r.bottom-dp(9),end,r.bottom-dp(1),p);canvas.restore();
         }
     }
 
@@ -422,27 +616,27 @@ public class MainActivity extends Activity {
     private void totalBlock(){
         LinearLayout hero=column();
         int color=sketch.onMasthead();
-        if(sketch.blue){
+        if(sketch.blue||sketch.tide){
             GradientDrawable mast=new GradientDrawable();mast.setColor(sketch.masthead());
-            float radius=dp(26);
+            float radius=dp(sketch.tide?32:20);
             mast.setCornerRadii(new float[]{0,0,0,0,radius,radius,radius,radius});
-            hero.setBackground(mast);hero.setPadding(gutter(),dp(11),gutter(),dp(23));
+            hero.setBackground(mast);
+            hero.setPadding(gutter(),dp(shortLandscape()?0:11),gutter(),dp(shortLandscape()?10:23));
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
             p.setMargins(-gutter(),0,-gutter(),0);
             body.addView(hero,p);
         }else body.addView(hero);
-        if(!sketch.pencil){
+        if(!sketch.pencil&&!shortLandscape()){
             hero.addView(text("总资产 · "+money.code(),13,sketch.blue?0xffe1ecff:muted,false));
             space(hero,5);
         } else space(hero,5);
-        int size=sketch.pencil?49:sketch.blue?42:44;
+        int size=shortLandscape()?31:sketch.pencil?49:sketch.amber?47:sketch.blue?42:44;
         TextView total=number("",size,color);
         total.setTypeface(sketch.pencil?figures:sketch.headline);
         if(!sketch.pencil)total.setLetterSpacing(-.025f);
         total.setText(majorAmount(store.totalAssets()));
         total.setContentDescription("总资产 "+(hidden?"已隐藏":amount(store.totalAssets())+" "+money.code()));
-        fit(total,18,size);
-        hero.addView(total);space(hero,6);
+        fit(total,12,size);
         LinearLayout change=row();change.setGravity(Gravity.CENTER_VERTICAL);
         HeroChange delta=new HeroChange();
         int tint=sketch.blue?0xffe1ecff:muted;
@@ -454,8 +648,16 @@ public class MainActivity extends Activity {
             fit(diff,10,sketch.pencil?20:15);
             change.addView(diff,weight());
         }
-        hero.addView(change);
-        space(body,sketch.pencil?22:12);
+        if(shortLandscape()){
+            LinearLayout compact=row();compact.setGravity(Gravity.CENTER_VERTICAL);
+            compact.addView(total,new LinearLayout.LayoutParams(0,-2,1.25f));
+            compact.addView(change,weight());
+            hero.addView(compact);
+        }else{
+            hero.addView(total);space(hero,6);
+            hero.addView(change);
+        }
+        space(body,shortLandscape()?4:sketch.pencil?17:12);
     }
 
     private final class HeroChange {
@@ -492,10 +694,15 @@ public class MainActivity extends Activity {
         LinearLayout summary=row();summary.setGravity(Gravity.CENTER_VERTICAL);
         summary.addView(label);summary.addView(val,weight());
         long diff=days.size()<2?0:days.get(days.size()-1).totalFen()-days.get(0).totalFen();
-        label.setText("近 "+overviewDays+" 天 ");
+        label.setText("期间变化  ");
         fit(val,9,13);val.setText(days.size()<2?"—":signed(diff));
         val.setTextColor(hidden||days.size()<2?muted:changeColor(diff));
-        if(sketch.blue){val.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);summary.setPadding(dp(8),0,0,0);}
+        boolean narrow=needsRoom();
+        if(narrow){
+            summary.setOrientation(LinearLayout.VERTICAL);
+            summary.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+            val.setLayoutParams(new LinearLayout.LayoutParams(-1,-2));label.setPadding(0,0,0,dp(2));
+        }
         summary.setMinimumHeight(dp(48));summary.setBackground(selectable());
         summary.setOnClickListener(v->{tab=3;statisticsDays=overviewDays;render();});
         for(int range:new int[]{7,30,90}){
@@ -504,16 +711,13 @@ public class MainActivity extends Activity {
                 if(overviewDays==range)return;
                 overviewDays=range;panel.removeAllViews();trendContent(panel,height);
             });
-            button.setPadding(0,0,0,0);
-            button.setMinWidth(dp(48));button.setTextColor(selected?accent:muted);
-            button.setSelected(selected);
+            button.setPadding(dp(5),0,dp(5),0);
+            button.setMinWidth(dp(48));styleChoice(button,selected,7);
             button.setContentDescription("总览近 "+range+" 天");
-            if(selected)button.setBackground(insetShape(pale,10,1,7));
             tabs.addView(button);
         }
-        if(sketch.blue)header.addView(tabs);
         header.addView(summary,weight());
-        if(!sketch.blue)header.addView(tabs);
+        header.addView(tabs);
         panel.addView(header);
         if(days.isEmpty()){trendPanel(panel,days,height);return;}
         List<WealthCharts.Point> points=new ArrayList<>();
@@ -529,8 +733,9 @@ public class MainActivity extends Activity {
         panel.addView(plot,new LinearLayout.LayoutParams(-1,dp(height)));
     }
 
-    private String accountSubtitle(WealthStore.Account a,CharSequence category){
-        if(!a.name.contentEquals(category))return a.name;
+    private String accountSubtitle(WealthStore.Account a){
+        String category="crypto".equals(a.kind)?"数字资产":kindName(a.kind);
+        if(!a.name.equals(category))return category;
         List<WealthStore.Holding> list=holdingList(a.id);
         if(list.size()==1&&WealthStore.isCrypto(list.get(0)))return WealthStore.coinSymbol(list.get(0).code);
         return list.isEmpty()?"可用现金":"现金与持仓";
@@ -555,7 +760,7 @@ public class MainActivity extends Activity {
             if(strip.getChildCount()>0&&store.accounts.size()<16)lp.leftMargin=dp(3);
             strip.addView(part,lp);
         }
-        body.addView(strip,new LinearLayout.LayoutParams(-1,dp(7)));space(body,6);
+        body.addView(strip,new LinearLayout.LayoutParams(-1,dp(9)));space(body,7);
     }
 
     private void moonOverview(){
@@ -566,9 +771,9 @@ public class MainActivity extends Activity {
         Map<String,Long> totals=new HashMap<>();
         for(WealthStore.Account a:store.accounts){
             long value=store.accountTotal(a);
-            if(value>0){accounts.add(a);totals.put(a.id,value);}
+            if(value>0&&!hidden){accounts.add(a);totals.put(a.id,value);}
         }
-        if(!hidden)accounts.sort((a,b)->Long.compare(totals.get(b.id),totals.get(a.id)));
+        accounts.sort((a,b)->Long.compare(totals.get(b.id),totals.get(a.id)));
         ArrayList<WealthCharts.Slice> slices=new ArrayList<>();
         int focus=-1;
         for(int i=0;i<accounts.size();i++){
@@ -589,10 +794,12 @@ public class MainActivity extends Activity {
         fit(balance,12,26);center.addView(balance);space(center,8);
         TextView detail=text("",13,ink,true);detail.setGravity(Gravity.CENTER);fit(detail,10,13);
         center.addView(detail);
-        int diameter=Math.min(292,getResources().getConfiguration().screenWidthDp-38);
+        int diameter=Math.min(shortLandscape()?218:wide?340:278,getResources().getConfiguration().screenWidthDp-38);
         wheel.addView(center,new FrameLayout.LayoutParams(dp(diameter*.625f),-2,Gravity.CENTER));
         body.addView(wheel,new LinearLayout.LayoutParams(-1,dp(diameter)));
-        space(body,10);divider(body);
+        space(body,6);
+        frontSection("我的账户","添加资产",this::addAssetMenu);
+        divider(body);
         ArrayList<View> rows=new ArrayList<>();
         long total=store.totalAssets();
         HeroChange change=new HeroChange();
@@ -603,7 +810,7 @@ public class MainActivity extends Activity {
             name.setText(a==null?"总资产 · "+money.code():a.name);
             balance.setText(amount(a==null?total:store.accountTotal(a)));
             detail.setText(hidden?"金额已隐藏":a!=null?AssetTree.share(store.accountTotal(a),total)
-                    :change.comparable?signed(change.value)+" "+change.label:change.label);
+                    :change.comparable?change.label+"  "+signed(change.value):change.label);
             detail.setTextColor(hidden?muted:a==null&&change.comparable?changeColor(change.value):accent);
             for(int j=0;j<rows.size();j++){
                 View item=rows.get(j);item.setSelected(j==index);
@@ -618,26 +825,39 @@ public class MainActivity extends Activity {
             View dot=new View(this);dot.setBackground(shape(slice.color,6));
             item.addView(dot,new LinearLayout.LayoutParams(dp(10),dp(10)));
             LinearLayout label=column();label.setPadding(dp(11),dp(7),dp(5),dp(7));
-            TextView kind=text("crypto".equals(a.kind)?"数字资产":kindName(a.kind),14,ink,true);fit(kind,10,14);
+            TextView kind=text(a.name,14,ink,true);
+            kind.setMaxLines(2);kind.setEllipsize(android.text.TextUtils.TruncateAt.END);
             label.addView(kind);space(label,4);
-            String desc=accountSubtitle(a,kind.getText());
+            String desc=accountSubtitle(a);
             TextView sub=text(desc,12,muted,false);sub.setMaxLines(2);sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
             label.addView(sub);
             item.addView(label,weight());
             TextView value=number(amount(slice.valueFen),16,ink);value.setGravity(Gravity.END);fit(value,10,16);
-            item.addView(value,new LinearLayout.LayoutParams(0,-2,1.08f));
-            TextView share=number(hidden?"•••":AssetTree.share(slice.valueFen,total),13,muted);
+            TextView share=number(AssetTree.share(slice.valueFen,total),13,muted);
             share.setGravity(Gravity.END);fit(share,10,13);
-            item.addView(share,new LinearLayout.LayoutParams(dp(64),-2));
-            item.setContentDescription(a.name+(hidden?"，金额已隐藏":"，"+amount(slice.valueFen)+"，占 "+share.getText()));
+            if(needsRoom()){
+                LinearLayout stack=column();
+                stack.setPadding(dp(5),dp(6),0,dp(6));
+                stack.addView(value);space(stack,3);stack.addView(share);
+                item.addView(stack,new LinearLayout.LayoutParams(0,-2,1.25f));
+            }else{
+                item.addView(value,new LinearLayout.LayoutParams(0,-2,1.18f));
+                share.setPadding(dp(9),0,0,0);
+                item.addView(share,new LinearLayout.LayoutParams(dp(65),-2));
+            }
+            item.setContentDescription(a.name+"，"+amount(slice.valueFen)+"，占 "+share.getText());
             item.setFocusable(true);
-            item.setOnClickListener(v->{
-                if(hidden){detailId=a.id;render();}
-                else select.accept(a.id.equals(moonAccount)?-1:index);
-            });
-            rows.add(item);body.addView(item);divider(body);
+            item.setOnClickListener(v->select.accept(a.id.equals(moonAccount)?-1:index));
+            rows.add(item);
+            LinearLayout entry=row();entry.setGravity(Gravity.CENTER_VERTICAL);
+            entry.addView(item,weight());
+            entry.addView(iconButton("chevronRight",a.name+"，"+amount(slice.valueFen)+"，查看账户",
+                    muted,()->{detailId=a.id;render();}));
+            body.addView(entry);divider(body);
         }
         select.accept(focus);
+        int fallback=0;
+        for(WealthStore.Account a:store.accounts)if(!totals.containsKey(a.id))accountRow(a,fallback++,total);
         space(body,16);
         List<WealthStore.DailySnapshot> days=historyInRange(30);
         long diff=days.size()>1?days.get(days.size()-1).totalFen()-days.get(0).totalFen():0;
@@ -651,7 +871,7 @@ public class MainActivity extends Activity {
     }
 
     private void pencilOverview(){
-        frontSection("钱在哪里","看趋势",this::showStatistics);
+        frontSection("钱在哪里","展开桑基图",this::showFlow);
         AssetTree.Node data=AssetTree.build(store.accounts,store.holdings,true);
         MultiLayerSankeyView flow=new MultiLayerSankeyView(this,data,money,figures,hidden,true,true);
         flow.setOnClickListener(v->showFlow());
@@ -672,6 +892,7 @@ public class MainActivity extends Activity {
             link.setOnClickListener(v->snapshotInfo(day));link.setBackground(selectable());
             body.addView(link);divider(body);
         }
+        frontSection("资产走势","看趋势",this::showStatistics);
     }
 
     private void positionsOverview(){
@@ -680,16 +901,15 @@ public class MainActivity extends Activity {
             body.addView(text("暂无持仓",14,muted,false));
             body.addView(textAction("添加持仓",()->holdingForm(null,null)));return;
         }
-        positionHead(true);positionList(store.holdings,true);space(body,11);
+        quoteLine();space(body,5);positionHead();positionList(store.holdings,true);space(body,9);
     }
 
-    private void positionHead(boolean showTime){
+    private void positionHead(){
         LinearLayout header=row();header.setGravity(Gravity.CENTER_VERTICAL);header.setMinimumHeight(dp(34));
-        TextView note=text(showTime?(preview?"示例行情":quoteText()):"持仓 / 代码",11,muted,false);
-        if(showTime)quoteLabel=note;
+        TextView note=text("持仓 / 代码",12,muted,false);
         header.addView(note,weight());
-        TextView amounts=text("市值 / 单价",11,muted,false);amounts.setGravity(Gravity.END);header.addView(amounts,weight());
-        TextView pct=text("涨跌幅",11,muted,false);pct.setGravity(Gravity.END);
+        TextView amounts=text("市值 / 单价",12,muted,false);amounts.setGravity(Gravity.END);header.addView(amounts,weight());
+        TextView pct=text("涨跌幅",12,muted,false);pct.setGravity(Gravity.END);
         header.addView(pct,new LinearLayout.LayoutParams(dp(86),-2));
         body.addView(header);divider(body);
     }
@@ -727,10 +947,11 @@ public class MainActivity extends Activity {
 
     private void sealOverview(){
         LinearLayout line=row();line.setGravity(Gravity.CENTER_VERTICAL);
-        line.addView(text("总资产    ",14,muted,false));
+        line.addView(text("总资产 · "+money.code()+"    ",14,muted,false));
         TextView balance=number("",33,ink);balance.setText(majorAmount(store.totalAssets()));
-        balance.setGravity(Gravity.END);fit(balance,12,33);line.addView(balance,weight());
-        body.addView(line);
+        balance.setContentDescription("总资产 "+(hidden?"已隐藏":amount(store.totalAssets())+" "+money.code()));
+        balance.setGravity(Gravity.END);fit(balance,10,33);line.addView(balance,weight());
+        body.addView(line);space(body,9);divider(body);
         calendar();
         frontSection("资产走势","查看曲线",this::showStatistics);
     }
@@ -792,9 +1013,7 @@ public class MainActivity extends Activity {
                 refreshCalendar(parent);
             });
             option.setPadding(dp(7),0,dp(7),0);
-            option.setSelected(calendarPercent==percent);
-            option.setTextColor(calendarPercent==percent?accent:muted);
-            option.setBackground(calendarPercent==percent?insetShape(pale,10,1,6):selectable());
+            styleChoice(option,calendarPercent==percent,6);
             tools.addView(option);
         }
         if(!compact)parent.addView(tools);
@@ -851,8 +1070,23 @@ public class MainActivity extends Activity {
         summary.addView(metric(label,month.comparable()?(calendarPercent?changePercent(month.baseline.totalFen(),month.last.totalFen()):signed(month.delta())):"—",hidden||!month.comparable()?ink:changeColor(month.delta())),weight());
         LinearLayout count=column();count.addView(text("上涨 / 下跌天数",12,muted,false));space(count,8);count.addView(number(hidden?"••• / •••":month.rising+" / "+month.falling,20,ink));summary.addView(count,weight());parent.addView(summary);space(parent,10);
         String period=month.comparable()?month.baseline.day+" → "+month.last.day:month.recorded==0?"本月暂无记录":"尚无可比较的两条记录";
-        parent.addView(text(period,11,muted,false));
-        space(parent,24);parent.addView(text("当日记录",18,ink,true));space(parent,12);parent.addView(dayDetail);calendarDayDetail(dayDetail,month);
+        parent.addView(text(period,12,muted,false));
+        int observations=month.rising+month.falling+month.flat;
+        if(!hidden&&observations>0){
+            space(parent,12);
+            LinearLayout strip=row();
+            int[] values={month.rising,month.flat,month.falling};
+            for(int i=0;i<values.length;i++){
+                if(values[i]==0)continue;
+                View part=new View(this);part.setBackground(shape(i==1?line:changeColor(1-i),3));
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(5),values[i]);
+                if(strip.getChildCount()>0)lp.leftMargin=dp(2);
+                strip.addView(part,lp);
+            }
+            strip.setContentDescription("上涨 "+month.rising+" 天，持平 "+month.flat+" 天，下跌 "+month.falling+" 天");
+            parent.addView(strip);
+        }
+        space(parent,22);parent.addView(sectionTitle("当日记录"));space(parent,12);parent.addView(dayDetail);calendarDayDetail(dayDetail,month);
         if(store.accounts.isEmpty()&&store.dailySnapshots.isEmpty()){
             space(parent,18);primary(parent,"添加第一个账户",()->accountForm(null),true);
             parent.addView(textAction("先看看示例",()->{safe(this::createPreview);render();}));
@@ -864,11 +1098,12 @@ public class MainActivity extends Activity {
         boolean valued=day.comparable()&&!hidden&&day.delta()!=0;
         int color=valued?changeColor(day.delta()):muted;
         boolean solid=selected&&!sketch.pencil;
+        int solidText=sketch.amber?sketch.selectionInk():sketch.onAccent;
         cell.setSelected(selected);
         date.setTypeface(sketch.seal?figures:hand,selected||today?Typeface.BOLD:Typeface.NORMAL);
-        date.setTextColor(solid?sketch.onAccent:today?accent:valued?color:day.current==null?muted:ink);
-        change.setTextColor(solid?sketch.onAccent:color);
-        if(solid)cell.setBackground(insetShape(accent,9,1,1));
+        date.setTextColor(solid?solidText:today?accent:valued?color:day.current==null?muted:ink);
+        change.setTextColor(solid?solidText:color);
+        if(solid)cell.setBackground(insetShape(sketch.amber?sketch.selectionFill():accent,9,1,1));
         else if(selected)cell.setBackground(sketch.box(pale,accent,density()));
         else if(valued)cell.setBackground(insetShape(blendColor(bg,color,night?.15f:.076f),9,1,1));
         else if(today)cell.setBackground(sketch.box(bg,accent,density()));
@@ -917,19 +1152,19 @@ public class MainActivity extends Activity {
         if(absolute>=1000||absolute==Math.rint(absolute)||(absolute>=100&&getResources().getConfiguration().fontScale>1.15f))return sign+String.format(Locale.CHINA,"%.0f",absolute);
         return sign+String.format(Locale.CHINA,"%.2f",absolute);
     }
-    private int blendColor(int base,int tint,float amount){return Color.rgb(Math.round(Color.red(base)*(1-amount)+Color.red(tint)*amount),Math.round(Color.green(base)*(1-amount)+Color.green(tint)*amount),Math.round(Color.blue(base)*(1-amount)+Color.blue(tint)*amount));}
+    private int blendColor(int base,int tint,float amount){return SketchStyle.mix(base,tint,amount);}
     private void calendarInfo(){new HandDialogBuilder().setTitle("日历统计口径").setMessage("日历记录的是总资产变化，包含资金进出、余额与持仓调整、行情变化，不是投资收益率。\n\n单日金额 = 当日资产 − 前日资产；涨跌幅以前日资产为基准，前日为零时显示 —。只有相邻两天均有记录，才计入上涨、下跌或持平天数。近 90 天内有余额或完整历史行情依据的缺口会自动补记。其余日期保留间隔，可点击查看较上次记录的差额。\n\n月度变化优先以上月最后一天为基准；没有该日记录时，使用本月第一条记录，并标注实际比较日期。百分比由区间首尾资产计算，不累加每日涨跌幅。\n\n格内金额为简写，点击日期可查看精确金额。美元按当前选定汇率换算。日期按北京时间。").setPositiveButton("知道了",null).show();}
 
     private void rangeSelector(){
         LinearLayout control=row();control.setPadding(dp(4),dp(4),dp(4),dp(4));control.setBackground(shape(surface,14));String[] labels={"近 7 天","近 30 天","近 90 天","全部"};int[] days={7,30,90,0};
-        for(int i=0;i<days.length;i++){final int range=days[i];boolean chosen=statisticsDays==range;TextView option=text(labels[i],13,chosen?accent:muted,chosen);option.setGravity(Gravity.CENTER);option.setMinimumHeight(dp(48));option.setBackground(chosen?shape(pale,10):selectable());option.setContentDescription(labels[i]);option.setSelected(chosen);option.setFocusable(true);option.setOnClickListener(v->{if(statisticsDays==range)return;statisticsDays=range;render();});control.addView(option,new LinearLayout.LayoutParams(0,-2,1));}body.addView(control);
+        for(int i=0;i<days.length;i++){final int range=days[i];boolean chosen=statisticsDays==range;TextView option=text(labels[i],13,chosen?accent:muted,chosen);option.setGravity(Gravity.CENTER);option.setMinimumHeight(dp(48));styleChoice(option,chosen,1);option.setContentDescription(labels[i]);option.setSelected(chosen);option.setFocusable(true);option.setOnClickListener(v->{if(statisticsDays==range)return;statisticsDays=range;render();});control.addView(option,new LinearLayout.LayoutParams(0,-2,1));}body.addView(control);
     }
     private List<WealthStore.DailySnapshot> historyInRange(int days){
         List<WealthStore.DailySnapshot> result=new ArrayList<>();String start=days==0?"":LocalDate.parse(WealthStore.today()).minusDays(days-1).toString();for(WealthStore.DailySnapshot value:store.dailySnapshots)if(start.isEmpty()||value.day.compareTo(start)>=0)result.add(value);return result;
     }
     private void trendPanel(LinearLayout parent,List<WealthStore.DailySnapshot> history,int height){
         if(history.isEmpty()){LinearLayout empty=column();empty.setGravity(Gravity.CENTER);empty.setPadding(dp(12),dp(24),dp(12),dp(24));empty.addView(text("等待第一条记录",16,ink,true));space(empty,10);empty.addView(text("记录会随账户和行情更新。",12,muted,false));parent.addView(empty,new LinearLayout.LayoutParams(-1,dp(height)));return;}
-        WealthStore.DailySnapshot latest=history.get(history.size()-1);LinearLayout selected=row();selected.setGravity(Gravity.CENTER_VERTICAL);TextView date=text(snapshotLabel(latest),11,muted,false);selected.addView(date,weight());TextView value=number(amount(latest.totalFen()),16,ink);selected.addView(value);selected.setPadding(0,0,0,dp(8));parent.addView(selected);
+        WealthStore.DailySnapshot latest=history.get(history.size()-1);LinearLayout selected=row();selected.setGravity(Gravity.CENTER_VERTICAL);TextView date=text(snapshotLabel(latest),12,muted,false);selected.addView(date,weight());TextView value=number(amount(latest.totalFen()),16,ink);value.setGravity(Gravity.END);fit(value,10,16);selected.addView(value,weight());selected.setPadding(0,0,0,dp(8));parent.addView(selected);
         List<WealthCharts.Point> points=new ArrayList<>();for(WealthStore.DailySnapshot d:history)points.add(new WealthCharts.Point(d.day,money.fen(d.totalFen())));
         WealthCharts.TrendView chart=new WealthCharts.TrendView(this,points,figures,accent,ink,muted,line,hidden);chart.setCurrencyLabel(money.code());chart.setOnSelectionListener(index->{WealthStore.DailySnapshot d=history.get(index);date.setText(snapshotLabel(d));value.setText(amount(d.totalFen()));});parent.addView(chart,new LinearLayout.LayoutParams(-1,dp(height)));
     }
@@ -938,11 +1173,11 @@ public class MainActivity extends Activity {
         for(int i=0;i<labels.length;i++){
             final int mode=i;TextView option=text(labels[i],14,distributionMode==i?accent:muted,true);
             option.setGravity(Gravity.CENTER);option.setMinimumHeight(dp(48));option.setSelected(distributionMode==i);
-            option.setBackground(distributionMode==i?shape(pale,10):selectable());
+            styleChoice(option,distributionMode==i,3);
             option.setOnClickListener(v->{
                 if(distributionMode==mode)return;
                 distributionMode=mode;
-                for(int j=0;j<modes.getChildCount();j++){TextView item=(TextView)modes.getChildAt(j);boolean selected=j==mode;item.setSelected(selected);item.setTextColor(selected?accent:muted);item.setBackground(selected?shape(pale,10):selectable());}
+                for(int j=0;j<modes.getChildCount();j++){TextView item=(TextView)modes.getChildAt(j);boolean selected=j==mode;styleChoice(item,selected,3);}
                 // Preserve the page and its scroll range even when the new legend is shorter.
                 content.setMinimumHeight(Math.max(content.getMinimumHeight(),content.getHeight()));
                 content.removeAllViews();distributionContent(content);
@@ -958,18 +1193,63 @@ public class MainActivity extends Activity {
         else {java.util.LinkedHashMap<String,Long> values=new java.util.LinkedHashMap<>();java.util.Map<String,String> names=new java.util.HashMap<>();for(WealthStore.Holding h:store.holdings){values.put(h.code,values.getOrDefault(h.code,0L)+WealthStore.holdingValue(h));names.put(h.code,h.name==null||h.name.isEmpty()?h.code:h.name);}for(String code:values.keySet())if(values.get(code)>0)slices.add(new WealthCharts.Slice(names.get(code),values.get(code),colors[slices.size()%colors.length]));if(store.totalCash()>0)slices.add(new WealthCharts.Slice("现金余额",store.totalCash(),colors[slices.size()%colors.length]));}
         if(!hidden)java.util.Collections.sort(slices,(a,b)->Long.compare(b.valueFen,a.valueFen));
         boolean stacked=getResources().getConfiguration().screenWidthDp<376||getResources().getConfiguration().fontScale>1.15f;
-        LinearLayout panel=stacked?column():row();panel.setGravity(Gravity.CENTER);panel.setPadding(dp(12),dp(14),dp(12),dp(14));panel.setBackground(shape(surface,14));
-        WealthCharts.DonutView chart=new WealthCharts.DonutView(this,slices,figures,ink,muted,line,hidden);panel.addView(chart,new LinearLayout.LayoutParams(dp(142),dp(168)));
-        LinearLayout legend=column();legend.setPadding(dp(14),0,0,0);long total=store.totalAssets();
-        if(slices.isEmpty())legend.addView(text("账户余额为零时，\n暂不绘制占比。",12,muted,false));
-        for(int i=0;i<slices.size();i++){final int index=i;WealthCharts.Slice slice=slices.get(i);LinearLayout item=column();item.setMinimumHeight(dp(48));item.setPadding(0,dp(3),0,dp(3));LinearLayout title=row();title.setGravity(Gravity.CENTER_VERTICAL);View dot=new View(this);dot.setBackground(shape(slice.color,4));title.addView(dot,new LinearLayout.LayoutParams(dp(6),dp(6)));TextView name=text(slice.label,11,ink,false);name.setPadding(dp(6),0,0,0);title.addView(name,weight());TextView pct=number(hidden?"•••":String.format(Locale.CHINA,"%.1f%%",100d*slice.valueFen/total),11,muted);title.addView(pct);item.addView(title);TextView number=number(amount(slice.valueFen),13,ink);number.setPadding(dp(12),dp(5),0,0);item.addView(number);item.setContentDescription(slice.label+"，"+(hidden?"金额已隐藏":amount(slice.valueFen)));item.setFocusable(true);item.setBackground(selectable());item.setOnClickListener(v->chart.setSelectedIndex(index));legend.addView(item);}
-        panel.addView(legend,stacked?new LinearLayout.LayoutParams(-1,-2):weight());parent.addView(panel);
-        if(!slices.isEmpty()&&total>0){space(parent,16);LinearLayout insight=row();insight.addView(metric(hidden?"最大占比":"最大占比 · "+slices.get(0).label,hidden?"•••":String.format(Locale.CHINA,"%.1f%%",100d*slices.get(0).valueFen/total),ink),weight());insight.addView(metric("现金占比",hidden?"•••":String.format(Locale.CHINA,"%.1f%%",100d*store.totalCash()/total),ink),weight());parent.addView(insight);}
+        LinearLayout panel=stacked?column():row();
+        panel.setGravity(Gravity.CENTER);
+        panel.setPadding(dp(9),dp(10),dp(9),dp(10));panel.setBackground(shape(surface,14));
+        WealthCharts.DonutView chart=new WealthCharts.DonutView(this,slices,figures,ink,muted,line,hidden);
+        int diameter=wide?196:stacked?163:140;
+        panel.addView(chart,new LinearLayout.LayoutParams(dp(diameter),dp(diameter)));
+        LinearLayout legend=column();legend.setPadding(stacked?0:dp(7),0,0,0);
+        long total=store.totalAssets();
+        if(slices.isEmpty())legend.addView(text("余额为零，暂无占比",13,muted,false));
+        Consumer<Integer> select=index->{
+            if(hidden)return;
+            chart.setSelectedIndex(index);
+            for(int i=0;i<legend.getChildCount();i++){
+                View entry=legend.getChildAt(i);
+                entry.setSelected(i==index);
+                entry.setBackground(i==index?shape(sketch.indicator,9):selectable());
+            }
+        };
+        for(int i=0;i<slices.size();i++){
+            final int index=i;
+            WealthCharts.Slice slice=slices.get(i);
+            LinearLayout item=column();item.setMinimumHeight(dp(52));item.setGravity(Gravity.CENTER_VERTICAL);
+            item.setPadding(dp(7),dp(5),dp(7),dp(5));
+            LinearLayout title=row();title.setGravity(Gravity.CENTER_VERTICAL);
+            View dot=new View(this);dot.setBackground(shape(slice.color,4));
+            title.addView(dot,new LinearLayout.LayoutParams(dp(8),dp(8)));
+            TextView name=text(slice.label,12,ink,false);name.setPadding(dp(6),0,dp(3),0);
+            name.setMaxLines(2);name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            title.addView(name,weight());
+            String percent=hidden?"•••":AssetTree.share(slice.valueFen,total);
+            title.addView(number(percent,12,muted));item.addView(title);
+            TextView figure=number(amount(slice.valueFen),14,ink);
+            figure.setPadding(dp(14),dp(3),0,0);fit(figure,10,14);item.addView(figure);
+            item.setContentDescription(slice.label+"，"+(hidden?"金额已隐藏":amount(slice.valueFen)+"，占 "+percent));
+            if(!hidden){
+                item.setFocusable(true);
+                item.setOnClickListener(v->select.accept(index));
+            }
+            legend.addView(item);
+        }
+        chart.setOnSelectionListener(select::accept);
+        if(!slices.isEmpty())select.accept(chart.getSelectedIndex());
+        panel.addView(legend,stacked?new LinearLayout.LayoutParams(-1,-2):weight());
+        parent.addView(panel);
+        if(!slices.isEmpty()&&total>0){
+            space(parent,16);
+            LinearLayout insight=row();
+            insight.addView(metric(hidden?"最大占比":"最大占比 · "+slices.get(0).label,hidden?"•••":AssetTree.share(slices.get(0).valueFen,total),ink),weight());
+            insight.addView(metric("现金占比",hidden?"•••":AssetTree.share(store.totalCash(),total),ink),weight());
+            parent.addView(insight);
+        }
     }
+
     private void sankey(){
         sankeyPath.clear();
         AssetTree.Node data=AssetTree.build(store.accounts,store.holdings,sankeyByAccount);
-        LinearLayout modes=row();for(int i=0;i<2;i++){final boolean accounts=i==1;TextView option=text(accounts?"按账户":"按类别",14,sankeyByAccount==accounts?accent:muted,true);option.setGravity(Gravity.CENTER);option.setMinimumHeight(dp(48));option.setSelected(sankeyByAccount==accounts);option.setBackground(sankeyByAccount==accounts?shape(pale,10):selectable());option.setFocusable(true);option.setOnClickListener(v->{if(sankeyByAccount==accounts)return;sankeyByAccount=accounts;refreshSelection=null;sankeyExpanded=false;refreshSankeyScroll=0;getPreferences(0).edit().putBoolean("sankeyByAccount",accounts).apply();render();});modes.addView(option,new LinearLayout.LayoutParams(0,-2,1));}body.addView(modes);
+        LinearLayout modes=row();for(int i=0;i<2;i++){final boolean accounts=i==1;TextView option=text(accounts?"按账户":"按类别",14,sankeyByAccount==accounts?accent:muted,true);option.setGravity(Gravity.CENTER);option.setMinimumHeight(dp(48));styleChoice(option,sankeyByAccount==accounts,3);option.setFocusable(true);option.setOnClickListener(v->{if(sankeyByAccount==accounts)return;sankeyByAccount=accounts;refreshSelection=null;sankeyExpanded=false;refreshSankeyScroll=0;getPreferences(0).edit().putBoolean("sankeyByAccount",accounts).apply();render();});modes.addView(option,new LinearLayout.LayoutParams(0,-2,1));}body.addView(modes);
         space(body,12);
         MultiLayerSankeyView chart=new MultiLayerSankeyView(this,data,money,figures,hidden,sankeyByAccount);
         currentSankey=chart;HorizontalScrollView canvas=new HorizontalScrollView(this);sankeyCanvas=canvas;canvas.setFillViewport(true);canvas.setHorizontalScrollBarEnabled(true);canvas.addView(chart,new android.widget.FrameLayout.LayoutParams(sankeyExpanded?chart.detailWidth():-1,ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -1048,22 +1328,33 @@ public class MainActivity extends Activity {
     private String snapshotTime(long timestamp){SimpleDateFormat format=new SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.CHINA);format.setTimeZone(TimeZone.getTimeZone("Asia/Shanghai"));return format.format(new Date(timestamp))+"（北京时间）";}
     private void statisticsInfo(){new HandDialogBuilder().setTitle("关于资产统计").setMessage("每天保留当天最新记录，时间按北京时间。打开应用、更新账户或行情时记录；后台记录不依赖联网，重启后自动恢复；由 Android 择机执行，不保证准点。\n\n资产变化 = 两次记录的总资产差额。包含收入、新增账户、余额调整、持仓数量和市场价格变化，并非投资收益率。账户间划转不改变总资产。每日变化下方的小字按收入、余额调整、持仓调整和行情 / 估值列出来源；来源不完整时，已记录的行情更新仍单独显示，仅无法追溯的差额保留为未分类变化。\n\n曲线从首次记录开始。未能核对的日期保留间隔，曲线用虚线连接。仅有一条记录时不计算增长。期间变化与最高、最低只统计选定范围内已有记录。\n\n资产分布按当前银行存款、证券持仓、证券现金、其他资金和数字货币计算。行情未更新时沿用上次报价或录入成本，点击每日记录可查看行情时间。\n\n每日记录随加密备份一起保存。").setPositiveButton("知道了",null).show();}
     private void welcome(){
-        space(body,26);TextView title=text("让资产，\n清晰可见。",32,ink,false);title.setLineSpacing(dp(10),1);body.addView(title);space(body,20);
-        body.addView(text("关注大额资金，也看见每一份持仓。",14,muted,false));space(body,38);
-        LinearLayout first=row();first.setGravity(Gravity.CENTER_VERTICAL);Icon mark=new Icon(this,"mark",accent);first.addView(mark,new LinearLayout.LayoutParams(dp(52),dp(52)));LinearLayout words=column();words.setPadding(dp(18),0,0,0);words.addView(text("你的资产，自有章法",16,ink,true));space(words,7);words.addView(text("在本机，建立一份自己的资产清单。",12,muted,false));first.addView(words,weight());body.addView(first);
-        space(body,32);divider(body);featureLine("bank","大额资金","余额由你掌握");divider(body);featureLine("hold","股票与 ETF","市值跟随行情");divider(body);space(body,32);
-        primary(body,"添加第一个账户",()->accountForm(null),true);space(body,8);LinearLayout sample=row();sample.setGravity(Gravity.CENTER);sample.addView(textAction("先看看示例",()->{safe(this::createPreview);render();}));body.addView(sample);
+        space(body,22);
+        LinearLayout intro=row();intro.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout copy=column();copy.setPadding(0,0,dp(14),0);
+        copy.addView(text("还没有账户",23,ink,true));space(copy,8);
+        copy.addView(text("添加余额或持仓，开始记录资产变化。",14,muted,false));
+        intro.addView(copy,weight());
+        intro.addView(new ThemeSwatch(this,sketch),new LinearLayout.LayoutParams(dp(104),dp(67)));
+        body.addView(intro);
+        space(body,26);
+        primary(body,"添加第一个账户",()->accountForm(null),true);
+        space(body,5);
+        body.addView(textAction("先看看示例",()->{safe(this::createPreview);render();}));
     }
-    private void featureLine(String icon,String title,String note){LinearLayout r=row();r.setGravity(Gravity.CENTER_VERTICAL);r.setMinimumHeight(dp(66));Icon v=new Icon(this,icon,muted);r.addView(v,new LinearLayout.LayoutParams(dp(21),dp(21)));TextView t=text(title,14,ink,false);t.setPadding(dp(12),0,0,0);r.addView(t,weight());r.addView(text(note,12,muted,false));body.addView(r);}
     private void heroAmount(long value){
-        LinearLayout r=row();r.setGravity(Gravity.BOTTOM);r.setPadding(0,dp(9),0,0);TextView money=number(amount(value),46,ink);String v=amount(value);int decimal=v.lastIndexOf('.');if(decimal>=0){SpannableString styled=new SpannableString(v);styled.setSpan(new RelativeSizeSpan(.56f),decimal,v.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);money.setText(styled);}money.setMaxLines(1);money.setAutoSizeTextTypeUniformWithConfiguration(22,46,1,android.util.TypedValue.COMPLEX_UNIT_SP);r.addView(money,weight());TextView currency=text(this.money.code(),11,muted,false);currency.setPadding(dp(10),0,0,dp(9));r.addView(currency);body.addView(r);
+        TextView balance=number("",42,ink);
+        balance.setText(majorAmount(value));
+        balance.setTypeface(sketch.pencil||sketch.seal?figures:sketch.headline);
+        balance.setContentDescription("账户总资产 "+(hidden?"已隐藏":amount(value)+" "+money.code()));
+        fit(balance,12,42);
+        space(body,6);body.addView(balance);
     }
     private void marketMetrics(){
         LinearLayout panel=row();panel.setPadding(dp(14),dp(13),dp(8),dp(13));
-        panel.setBackground(shape(sketch.look==SketchStyle.Look.MOON||sketch.pencil?surface:blendColor(bg,accent,night?.08f:.06f),14));
+        panel.setBackground(shape(sketch.chartSurface,14));
         panel.addView(metric("行情变动合计",signed(store.dailyChange()),changeColor(store.dailyChange())),weight());panel.addView(metric("持仓浮盈",signed(store.totalProfit()),changeColor(store.totalProfit())),weight());body.addView(panel);
     }
-    private void accountRow(WealthStore.Account a,int index){
+    private void accountRow(WealthStore.Account a,int index,long overviewTotal){
         LinearLayout r=row();r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(0,dp(10),0,dp(10));
         String auto="securities".equals(a.kind)?"hold":"crypto".equals(a.kind)?"coin":"bank".equals(a.kind)?"bank":"wallet";
         int tint=accountColor(a,index);
@@ -1073,8 +1364,12 @@ public class MainActivity extends Activity {
         icon.setBackground(shape(strong?accent:blendColor(bg,tint,night?.16f:.23f),12));
         r.addView(icon,new LinearLayout.LayoutParams(dp(37),dp(37)));
         LinearLayout texts=column();texts.setPadding(dp(12),0,dp(6),0);
-        TextView name=text("crypto".equals(a.kind)?"数字资产":kindName(a.kind),14,ink,true);name.setMaxLines(2);texts.addView(name);space(texts,4);
-        TextView label=text(accountSubtitle(a,name.getText()),12,muted,false);label.setMaxLines(2);label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        TextView name=text(a.name,15,ink,true);name.setMaxLines(2);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);texts.addView(name);space(texts,4);
+        String sub=accountSubtitle(a);
+        if(!hidden&&sketch.look==SketchStyle.Look.MINT&&overviewTotal>0)
+            sub+="  "+AssetTree.share(store.accountTotal(a),overviewTotal);
+        TextView label=text(sub,12,muted,false);label.setMaxLines(2);label.setEllipsize(android.text.TextUtils.TruncateAt.END);
         texts.addView(label);r.addView(texts,weight());
         TextView balance=number(amount(store.accountTotal(a)),16,ink);
         balance.setGravity(Gravity.END);fit(balance,10,sketch.pencil?20:16);r.addView(balance,weight());
@@ -1098,10 +1393,14 @@ public class MainActivity extends Activity {
             if(positions.isEmpty())continue;
             space(body,10);
             LinearLayout account=row();account.setGravity(Gravity.CENTER_VERTICAL);account.setMinimumHeight(dp(48));
-            account.addView(text(a.name,15,ink,true),weight());
-            account.addView(text("可用现金  "+amount(a.cashFen),12,muted,false));
+            TextView accountName=text(a.name,15,ink,true);
+            accountName.setMaxLines(2);accountName.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            accountName.setPadding(0,0,dp(8),0);account.addView(accountName,weight());
+            TextView available=text("可用现金  "+amount(a.cashFen),12,muted,false);
+            available.setGravity(Gravity.END);fit(available,9,12);
+            account.addView(available,new LinearLayout.LayoutParams(0,-2,1.28f));
             account.setOnClickListener(v->{detailId=a.id;render();});account.setBackground(selectable());body.addView(account);
-            positionHead(false);
+            positionHead();
             positionList(positions,false);
         }
     }
@@ -1116,8 +1415,13 @@ public class MainActivity extends Activity {
     private void accountDetail(){
         WealthStore.Account a;try{a=store.accountById(detailId);}catch(Exception e){detailId=null;render();return;}
         body.addView(text(a.name,26,ink,true));space(body,9);body.addView(text(kindName(a.kind),12,muted,false));space(body,30);
-        body.addView(text("账户总资产",14,muted,false));heroAmount(store.accountTotal(a));space(body,26);
-        LinearLayout m=row();m.addView(metric("可用现金",amount(a.cashFen),ink),weight());if("securities".equals(a.kind)||"crypto".equals(a.kind))m.addView(metric("持仓市值",amount(store.accountTotal(a)-a.cashFen),ink),weight());body.addView(m);space(body,28);
+        body.addView(text("账户总资产 · "+money.code(),14,muted,false));heroAmount(store.accountTotal(a));space(body,20);
+        if("securities".equals(a.kind)||"crypto".equals(a.kind)){
+            LinearLayout split=row();
+            split.addView(metric("可用现金",amount(a.cashFen),ink),weight());
+            split.addView(metric("持仓市值",amount(store.accountTotal(a)-a.cashFen),ink),weight());
+            body.addView(split);space(body,24);
+        }
         primary(body,"更新现金余额",()->accountForm(a),true);space(body,8);LinearLayout actions=row();actions.setGravity(Gravity.CENTER);actions.addView(textAction("记收入",()->incomeForm(a)));actions.addView(textAction("转入 / 转出",this::transferForm));body.addView(actions);
         if("securities".equals(a.kind)||"crypto".equals(a.kind)){section("账户持仓","添加",()->holdingForm(null,a));List<WealthStore.Holding> list=holdingList(a.id);if(list.isEmpty())body.addView(text("添加持仓，市值将计入这个账户。",14,muted,false));for(WealthStore.Holding h:list)holdingRow(h);}
         section("账户管理",null,null);primary(body,"编辑名称与余额",()->accountForm(a),false);space(body,10);
@@ -1129,11 +1433,16 @@ public class MainActivity extends Activity {
     private void exitPreview(){preview=false;store=app.store;detailId=null;sankeyPage=false;sankeyAccountKey=null;sankeyCategory=-1;tab=navOrder()[0];followToday=true;calendarSelected=null;render();}
     private boolean previewGuard(){if(!preview)return false;new HandDialogBuilder().setTitle("正在浏览示例").setMessage("示例只用于体验界面。回到自己的账本后即可添加和管理资产。").setNegativeButton("继续看看",null).setPositiveButton("回到我的账本",(d,w)->exitPreview()).show();return true;}
 
+    private ScrollView scrollingDetails(LinearLayout panel){
+        ScrollView content=new ScrollView(this);
+        content.addView(panel);
+        return content;
+    }
     private void holdingDetail(WealthStore.Holding h){
         LinearLayout panel=form();addInfo(panel,"当前市值",amount(WealthStore.holdingValue(h)));addInfo(panel,"持仓浮盈",signed(WealthStore.holdingProfit(h)));addInfo(panel,"持仓数量",hidden?"••••":WealthStore.quantityText(h));addInfo(panel,"单位成本 · "+money.code(),price(h.costPriceMicros));addInfo(panel,WealthStore.isCrypto(h)?"24 小时涨跌幅":"较昨收涨跌幅",hidden?"•••":WealthStore.movementPercent(h));
         addInfo(panel,"最新报价",quoted(h)?price(h.lastPriceMicros):"尚未取得");
         TextView hint=text("添加或修改已有持仓，不会自动增减账户现金。买卖后请同步更新可用现金。",13,muted,false);hint.setPadding(0,dp(18),0,0);panel.addView(hint);
-        new HandDialogBuilder().setTitle(h.name+" · "+(WealthStore.isCrypto(h)?WealthStore.coinSymbol(h.code):h.code.toUpperCase(Locale.ROOT))).setView(panel).setPositiveButton("修改持仓",(d,w)->holdingForm(h,null)).setNegativeButton("返回",null).setNeutralButton("移除",(d,w)->{if(previewGuard())return;new HandDialogBuilder().setTitle("移除这笔持仓？").setMessage("市值将从账户中移除，现金余额保持不变。卖出款请更新到账户现金。").setNegativeButton("取消",null).setPositiveButton("移除",(x,y)->safe(()->{store.deleteHolding(h.id);render();})).show();}).show();
+        new HandDialogBuilder().setTitle(h.name+" · "+(WealthStore.isCrypto(h)?WealthStore.coinSymbol(h.code):h.code.toUpperCase(Locale.ROOT))).setView(scrollingDetails(panel)).setPositiveButton("修改持仓",(d,w)->holdingForm(h,null)).setNegativeButton("返回",null).setNeutralButton("移除",(d,w)->{if(previewGuard())return;new HandDialogBuilder().setTitle("移除这笔持仓？").setMessage("市值将从账户中移除，现金余额保持不变。卖出款请更新到账户现金。").setNegativeButton("取消",null).setPositiveButton("移除",(x,y)->safe(()->{store.deleteHolding(h.id);render();})).show();}).show();
     }
     private void addAssetMenu(){
         if(previewGuard())return;
@@ -1218,6 +1527,8 @@ public class MainActivity extends Activity {
     private boolean settingsPage, navigationSettingsPage, appearancePage;
     private int overviewDays=30;
     private String moonAccount;
+    private int amberFocus=-1, tideDays=14;
+    private String tideDate;
     private void settings(){settingsPage=true;navigationSettingsPage=appearancePage=false;render();}
     private void leaveSettings(){
         if(appearancePage)appearancePage=false;
@@ -1296,12 +1607,19 @@ public class MainActivity extends Activity {
                     });
                 }).show();
     }
-    private void settingsGroup(String title){if(body.getChildCount()>0)space(body,24);TextView heading=text(title,13,muted,true);heading.setPadding(0,0,0,dp(6));body.addView(heading);}
+    private void settingsGroup(String title){
+        if(body.getChildCount()>0)space(body,22);
+        LinearLayout heading=row();heading.addView(sectionTitle(title));
+        body.addView(heading);space(body,4);
+    }
     private Consumer<String> settingsRow(String icon,String title,String detail,Runnable action){
         LinearLayout item=row();item.setGravity(Gravity.CENTER_VERTICAL);item.setMinimumHeight(dp(72));item.setPadding(0,dp(12),0,dp(12));
-        item.addView(new Icon(this,icon,accent),new LinearLayout.LayoutParams(dp(22),dp(22)));
+        Icon mark=new Icon(this,icon,accent);
+        mark.setBackground(shape(sketch.indicator,10));
+        mark.setPadding(dp(7),dp(7),dp(7),dp(7));
+        item.addView(mark,new LinearLayout.LayoutParams(dp(34),dp(34)));
         TextView summary=text(detail,12,muted,false);
-        LinearLayout words=column();words.setPadding(dp(14),0,dp(8),0);words.addView(text(title,16,ink,false));space(words,5);words.addView(summary);item.addView(words,weight());
+        LinearLayout words=column();words.setPadding(dp(14),0,dp(8),0);words.addView(text(title,15,ink,true));space(words,4);words.addView(summary);item.addView(words,weight());
         item.addView(new Icon(this,"chevronRight",muted),new LinearLayout.LayoutParams(dp(18),dp(18)));item.setBackground(selectable());item.setFocusable(true);item.setContentDescription(title+"，"+detail);item.setOnClickListener(v->action.run());body.addView(item);divider(body);
         return updated->{
             if(updated.contentEquals(summary.getText()))return;
@@ -1390,9 +1708,9 @@ public class MainActivity extends Activity {
             SketchStyle sample=new SketchStyle(this,key);
             LinearLayout item=row();
             item.setGravity(Gravity.CENTER_VERTICAL);
-            item.setPadding(dp(12),dp(11),dp(12),dp(11));
+            item.setPadding(dp(10),dp(8),dp(12),dp(8));
             item.setBackground(selected?sketch.box(pale,accent,density()):selectable());
-            item.addView(new ThemeSwatch(this,sample),new LinearLayout.LayoutParams(dp(91),dp(59)));
+            item.addView(new ThemeSwatch(this,sample),new LinearLayout.LayoutParams(dp(84),dp(54)));
             LinearLayout copy=column();
             copy.setPadding(dp(16),0,dp(6),0);
             copy.addView(text(look.name,18,ink,true));space(copy,4);
@@ -1402,19 +1720,19 @@ public class MainActivity extends Activity {
             item.setFocusable(true);item.setSelected(selected);
             item.setContentDescription(look.name+"，"+look.focus+(selected?"，使用中":""));
             item.setOnClickListener(v->chooseStyle(key));
-            body.addView(item);space(body,6);
+            body.addView(item);space(body,4);
         }
         if(sketch.pencil){
             space(body,6);divider(body);space(body,12);
             LinearLayout pens=row();pens.setGravity(Gravity.CENTER_VERTICAL);
-            pens.addView(text("手帐用笔",14,ink,true),weight());
+            TextView penLabel=text("手帐用笔",14,ink,true);fit(penLabel,10,14);
+            pens.addView(penLabel,weight());
             for(int i=0;i<2;i++){
                 int key=i;
                 boolean chosen=sketch.blueInk==(i==1);
                 TextView pen=textAction(i==0?"彩色铅笔":"蓝色墨水",()->chooseStyle(key));
-                pen.setSelected(chosen);
-                pen.setTextColor(chosen?accent:muted);
-                if(chosen)pen.setBackground(shape(pale,12));
+                pen.setPadding(dp(8),0,dp(8),0);
+                styleChoice(pen,chosen,4);
                 pens.addView(pen);
             }
             body.addView(pens);
@@ -1429,7 +1747,7 @@ public class MainActivity extends Activity {
         @Override public AlertDialog create(){AlertDialog d=super.create();d.setOnShowListener(ignored->{applySystemBars(d.getWindow());d.getWindow().setBackgroundDrawable(shape(surface,12));styleDialog(d.getWindow().getDecorView());if(d.getListView()!=null)d.getListView().setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener(){public void onChildViewAdded(View p,View c){styleDialog(c);}public void onChildViewRemoved(View p,View c){}});});return d;}
     }
     private void styleDialog(View v){
-        if(v instanceof TextView){
+        if(v instanceof TextView&&v.getId()!=View.NO_ID){
             TextView t=(TextView)v;
             t.setTypeface(hand,t.getTypeface()!=null&&t.getTypeface().isBold()&&!sketch.pencil?Typeface.BOLD:Typeface.NORMAL);
             t.setTextColor(v instanceof Button?accent:ink);
@@ -1513,7 +1831,7 @@ public class MainActivity extends Activity {
         nav.setPadding(dp(8),dp(5),dp(8),dp(4));nav.setBackgroundColor(wide?surface:bg);
         nav.setGravity(Gravity.CENTER);
         int[] pages=navOrder();
-        for(int i=0;i<4;i++){final int index=pages[i];boolean active=tab==index;LinearLayout item=column();item.setGravity(Gravity.CENTER);FrameLayout capsule=new FrameLayout(this);capsule.setBackground(active&&!sketch.seal?shape(pale,16):new ColorDrawable(Color.TRANSPARENT));Icon icon=new Icon(this,navIcon(index),active?accent:muted);FrameLayout.LayoutParams ip=new FrameLayout.LayoutParams(dp(22),dp(22),Gravity.CENTER);capsule.addView(icon,ip);
+        for(int i=0;i<4;i++){final int index=pages[i];boolean active=tab==index;LinearLayout item=column();item.setGravity(Gravity.CENTER);FrameLayout capsule=new FrameLayout(this);capsule.setBackground(active&&!sketch.seal?shape(sketch.selectionFill(),16):new ColorDrawable(Color.TRANSPARENT));Icon icon=new Icon(this,navIcon(index),active?sketch.selectionInk():muted);FrameLayout.LayoutParams ip=new FrameLayout.LayoutParams(dp(22),dp(22),Gravity.CENTER);capsule.addView(icon,ip);
             if(active&&sketch.seal){
                 View underline=new View(this);underline.setBackgroundColor(accent);
                 capsule.addView(underline,new FrameLayout.LayoutParams(dp(30),dp(2),Gravity.TOP|Gravity.CENTER_HORIZONTAL));
@@ -1534,7 +1852,7 @@ public class MainActivity extends Activity {
         editing=true;
         Dialog dialog=new Dialog(this,night?android.R.style.Theme_Material_Dialog_NoActionBar:android.R.style.Theme_Material_Light_Dialog_NoActionBar);
         LinearLayout sheet=column();sheet.setBackground(shape(surface,24));
-        LinearLayout top=row();top.setPadding(dp(24),dp(12),dp(12),0);top.setGravity(Gravity.CENTER_VERTICAL);top.addView(text(title,20,ink,true),weight());top.addView(iconButton("close","取消",dialog::dismiss));sheet.addView(top);
+        LinearLayout top=row();top.setPadding(dp(24),dp(12),dp(12),0);top.setGravity(Gravity.CENTER_VERTICAL);top.addView(sectionTitle(title),weight());top.addView(iconButton("close","取消",dialog::dismiss));sheet.addView(top);
         ScrollView sc=new ScrollView(this);sc.setFillViewport(false);sc.addView(form);sheet.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout footer=column();footer.setPadding(dp(24),dp(12),dp(24),dp(24));primary(footer,action,()->{try{submit.run();dialog.dismiss();render();}catch(Exception e){message(e.getMessage()==null?"未能保存，请检查输入":e.getMessage());}},true);sheet.addView(footer);
         dialog.setContentView(sheet);
@@ -1557,18 +1875,99 @@ public class MainActivity extends Activity {
     private void safe(Runnable action){try{action.run();}catch(Exception e){message(e.getMessage()==null?"操作未完成，请重试":e.getMessage());}}
     private void message(String message){new HandDialogBuilder().setMessage(message).setPositiveButton("知道了",null).show();}
     private void empty(String title,String description,String action,Runnable run){body.addView(text(title,26,ink,false));space(body,13);body.addView(text(description,15,muted,false));if(action!=null){space(body,23);primary(body,action,run,true);}}
-    private void section(String title,String action,Runnable run){space(body,24);LinearLayout r=row();r.setGravity(Gravity.CENTER_VERTICAL);r.addView(text(title,17,ink,true),weight());if(action!=null){TextView a=text(action,13,run==null?muted:accent,false);a.setGravity(Gravity.CENTER_VERTICAL|Gravity.END);a.setMinimumHeight(dp(48));a.setMinWidth(dp(48));if(run!=null){a.setPadding(dp(15),0,0,0);a.setOnClickListener(v->run.run());a.setBackground(selectable());}r.addView(a);}body.addView(r);space(body,4);}
+    private void section(String title,String action,Runnable run){
+        space(body,20);
+        frontSection(title,action,run);
+        space(body,action==null?12:4);
+    }
     private void primary(LinearLayout p,String text,Runnable action,boolean filled){p.addView(button(text,action,filled),new LinearLayout.LayoutParams(-1,dp(52)));}
-    private Button button(String value,Runnable action,boolean filled){Button b=new Button(this);b.setText(value);b.setTextSize(14);b.setAllCaps(false);b.setTextColor(filled&&!sketch.pencil?sketch.onAccent:ink);b.setTypeface(hand,sketch.pencil?Typeface.NORMAL:Typeface.BOLD);b.setBackground(new RippleDrawable(ColorStateList.valueOf((accent&0xffffff)|0x22000000),filled?shape(sketch.pencil?pale:accent,12):sketch.box(surface,line,density()),null));b.setStateListAnimator(null);b.setElevation(0);b.setMinHeight(dp(52));b.setPadding(dp(12),dp(10),dp(12),dp(10));b.setOnClickListener(v->action.run());return b;}
+    private Button button(String value,Runnable action,boolean filled){Button b=new Button(this);b.setText(value);b.setTextSize(14);b.setAllCaps(false);b.setTextColor(filled?sketch.primaryText:ink);b.setTypeface(hand,sketch.pencil?Typeface.NORMAL:Typeface.BOLD);b.setBackground(new RippleDrawable(ColorStateList.valueOf((accent&0xffffff)|0x22000000),filled?shape(sketch.pencil?pale:accent,12):sketch.box(surface,line,density()),null));b.setStateListAnimator(null);b.setElevation(0);b.setMinHeight(dp(52));b.setPadding(dp(12),dp(10),dp(12),dp(10));b.setOnClickListener(v->action.run());return b;}
     private TextView textAction(String value,Runnable action){TextView t=text(value,13,accent,true);t.setGravity(Gravity.CENTER);t.setPadding(dp(12),0,dp(12),0);t.setMinimumHeight(dp(48));t.setMinWidth(dp(48));t.setBackground(selectable());t.setOnClickListener(v->action.run());t.setFocusable(true);return t;}
     private TextView number(String value,float size,int color){TextView t=text(value,size,color,false);t.setTypeface(figures);t.setFontFeatureSettings("tnum");return t;}
 
     private View iconButton(String icon,String description,Runnable action){return iconButton(icon,description,muted,action);}
     private View iconButton(String icon,String description,int color,Runnable action){Icon view=new Icon(this,icon,color);view.setContentDescription(description);view.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));view.setPadding(dp(13),dp(13),dp(13),dp(13));view.setBackground(selectable());view.setOnClickListener(v->action.run());view.setFocusable(true);return view;}
     private LinearLayout metric(String label,String value,int color){LinearLayout col=column();col.addView(text(label,12,muted,false));TextView v=number(value,20,color);fit(v,11,20);v.setPadding(0,dp(8),dp(6),0);col.addView(v);return col;}
-    private void addInfo(LinearLayout f,String label,String value){LinearLayout r=row();r.setPadding(0,dp(9),0,dp(9));r.addView(text(label,14,muted,false),weight());r.addView(text(value,15,ink,true));f.addView(r);}
-    private EditText input(LinearLayout f,String title,String value,String hint,boolean number){label(f,title);EditText e=new EditText(this);e.setTextSize(16);e.setTextColor(ink);e.setHintTextColor(muted);e.setText(value);e.setHint(hint);e.setSingleLine(true);e.setInputType(number?InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL:InputType.TYPE_CLASS_TEXT);e.setPadding(dp(14),dp(12),dp(14),dp(12));e.setBackground(sketch.box(bg,line,density()));e.setHighlightColor(blendColor(bg,accent,.32f));e.setMinimumHeight(dp(50));e.setTypeface(hand);e.setSelectAllOnFocus(true);e.setContentDescription(title);f.addView(e,new LinearLayout.LayoutParams(-1,-2));return e;}
-    private Spinner spinner(String[] items){Spinner spinner=new Spinner(this);ArrayAdapter<String> adapter=new ArrayAdapter<String>(this,android.R.layout.simple_spinner_item,items){@Override public View getView(int position,View convert,android.view.ViewGroup parent){TextView v=(TextView)super.getView(position,convert,parent);v.setTypeface(hand);v.setTextColor(ink);v.setTextSize(16);v.setPadding(dp(12),dp(12),dp(10),dp(12));return v;}@Override public View getDropDownView(int position,View convert,android.view.ViewGroup parent){TextView v=(TextView)super.getDropDownView(position,convert,parent);v.setTypeface(hand);v.setTextColor(ink);v.setBackgroundColor(surface);if(v instanceof CheckedTextView)((CheckedTextView)v).setCheckMarkTintList(ColorStateList.valueOf(accent));return v;}};adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);spinner.setAdapter(adapter);spinner.setMinimumHeight(dp(50));spinner.setPopupBackgroundDrawable(shape(surface,10));spinner.setBackground(sketch.box(bg,line,density()));return spinner;}
+    private void addInfo(LinearLayout form,String label,String value){
+        form.addView(new HoldingInfoRow(label,value));
+    }
+
+    /** Measure both strings at the user's type scale before splitting a row. */
+    final class HoldingInfoRow extends LinearLayout {
+        private final TextView key,detail;
+        HoldingInfoRow(String label,String value){
+            super(MainActivity.this);
+            setGravity(Gravity.CENTER_VERTICAL);setPadding(0,dp(9),0,dp(9));
+            key=text(label,14,muted,false);key.setPadding(0,0,dp(12),0);
+            detail=text(value,15,ink,true);detail.setGravity(Gravity.END);
+            addView(key,new LayoutParams(LayoutParams.WRAP_CONTENT,LayoutParams.WRAP_CONTENT));
+            addView(detail,new LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.WRAP_CONTENT));
+        }
+        @Override protected void onMeasure(int widthSpec,int heightSpec){
+            int available=MeasureSpec.getSize(widthSpec)-getPaddingLeft()-getPaddingRight();
+            double required=Math.ceil(key.getPaint().measureText(key.getText().toString()))+key.getPaddingRight()
+                    +Math.ceil(detail.getPaint().measureText(detail.getText().toString()));
+            boolean stacked=MeasureSpec.getMode(widthSpec)!=MeasureSpec.UNSPECIFIED&&required>available;
+            setOrientation(stacked?VERTICAL:HORIZONTAL);
+            if(stacked!=(detail.getPaddingTop()>0))detail.setPadding(0,stacked?dp(4):0,0,0);
+            super.onMeasure(widthSpec,heightSpec);
+        }
+    }
+
+    private android.graphics.drawable.Drawable fieldOutline(){
+        android.graphics.drawable.StateListDrawable states=new android.graphics.drawable.StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_focused},sketch.box(bg,accent,density()));
+        states.addState(new int[]{android.R.attr.state_pressed},sketch.box(pale,accent,density()));
+        states.addState(new int[0],sketch.box(bg,line,density()));
+        return states;
+    }
+    private EditText input(LinearLayout f,String title,String value,String hint,boolean number){
+        label(f,title);
+        EditText e=new EditText(this);
+        e.setTextSize(16);e.setTextColor(ink);e.setHintTextColor(muted);
+        e.setText(value);e.setHint(hint);e.setSingleLine(true);
+        e.setInputType(number?InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL:InputType.TYPE_CLASS_TEXT);
+        e.setBackground(fieldOutline());e.setPadding(dp(14),dp(12),dp(14),dp(12));
+        e.setHighlightColor(blendColor(bg,accent,.32f));e.setMinimumHeight(dp(50));
+        e.setTypeface(number?figures:hand);e.setSelectAllOnFocus(true);e.setContentDescription(title);
+        f.addView(e,new LinearLayout.LayoutParams(-1,-2));return e;
+    }
+    private Spinner spinner(String[] items){
+        Spinner spinner=new Spinner(this);
+        ArrayAdapter<String> adapter=new ArrayAdapter<String>(this,android.R.layout.simple_spinner_item,items){
+            @Override public View getView(int position,View convert,ViewGroup parent){
+                TextView v=(TextView)super.getView(position,convert,parent);
+                v.setTypeface(hand);v.setTextColor(ink);v.setTextSize(16);
+                v.setPadding(dp(12),dp(12),dp(14),dp(12));
+                ColorDrawable arrow=new ColorDrawable(){
+                    @Override public void draw(Canvas c){
+                        Rect b=getBounds();
+                        Paint stroke=new Paint(Paint.ANTI_ALIAS_FLAG);
+                        stroke.setColor(accent);stroke.setStrokeWidth(dp(1.7f));
+                        stroke.setStrokeCap(Paint.Cap.ROUND);
+                        float x=b.exactCenterX(),y=b.exactCenterY();
+                        c.drawLine(x-dp(5),y-dp(2),x,y+dp(3),stroke);
+                        c.drawLine(x,y+dp(3),x+dp(5),y-dp(2),stroke);
+                    }
+                };
+                arrow.setBounds(0,0,dp(16),dp(16));
+                v.setCompoundDrawablesRelative(null,null,arrow,null);
+                v.setCompoundDrawablePadding(dp(8));
+                return v;
+            }
+            @Override public View getDropDownView(int position,View convert,ViewGroup parent){
+                TextView v=(TextView)super.getDropDownView(position,convert,parent);
+                v.setTypeface(hand);v.setTextColor(ink);v.setBackgroundColor(surface);
+                v.setMinimumHeight(dp(48));
+                if(v instanceof CheckedTextView)((CheckedTextView)v).setCheckMarkTintList(ColorStateList.valueOf(accent));
+                return v;
+            }
+        };
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinner.setAdapter(adapter);spinner.setMinimumHeight(dp(50));
+        spinner.setPopupBackgroundDrawable(shape(surface,10));spinner.setBackground(fieldOutline());
+        return spinner;
+    }
     private void label(LinearLayout f,String value){TextView t=text(value,13,muted,true);t.setPadding(0,dp(18),0,dp(8));f.addView(t);}
     private void note(LinearLayout f,String value){TextView t=text(value,12,muted,false);t.setPadding(0,dp(18),0,dp(6));f.addView(t);}
     private LinearLayout form(){LinearLayout f=column();f.setPadding(dp(24),dp(4),dp(24),dp(20));return f;}
@@ -1621,6 +2020,37 @@ public class MainActivity extends Activity {
                 Path seed=new Path();seed.moveTo(7,1);seed.cubicTo(18,1,22,6,22,17);
                 seed.quadTo(22,23,17,23);seed.cubicTo(6,23,2,18,2,7);seed.quadTo(2,1,7,1);
                 canvas.drawPath(seed,p);
+            }
+            else if("phase".equals(kind)){
+                Path moon=new Path();moon.moveTo(15,1.7f);
+                moon.cubicTo(-1,0,-3,21,12,22.4f);
+                moon.quadTo(20,22,22.5f,14);
+                moon.cubicTo(13,18.5f,7,7,15,1.7f);
+                p.setStyle(Paint.Style.FILL);canvas.drawPath(moon,p);
+                canvas.drawCircle(18.5f,6,1.8f,p);
+            }
+            else if("marketMark".equals(kind)){
+                p.setStyle(Paint.Style.FILL);
+                for(int i=0;i<3;i++)canvas.drawRoundRect(2+i*7,13-i*5,7+i*7,21,1.25f,1.25f,p);
+            }
+            else if("mapMark".equals(kind)){
+                p.setStyle(Paint.Style.FILL);
+                canvas.drawRoundRect(1,2,11,22,2,2,p);
+                p.setColor(sketch.mapFill(0));canvas.drawRoundRect(13,2,23,13,2,2,p);
+                p.setColor(sketch.mapFill(2));canvas.drawRoundRect(13,15,23,22,2,2,p);
+            }
+            else if("tideMark".equals(kind)){
+                p.setStrokeWidth(2.6f);
+                for(int y=7;y<=17;y+=5){
+                    Path wave=new Path();wave.moveTo(2,y);
+                    wave.cubicTo(9,y-8,15,y+8,22,y);canvas.drawPath(wave,p);
+                }
+            }
+            else if("pencilMark".equals(kind)){
+                Path pen=new Path();pen.moveTo(2,22);pen.lineTo(4,15);pen.lineTo(17,2);
+                pen.lineTo(22,7);pen.lineTo(9,20);pen.close();canvas.drawPath(pen,p);
+                canvas.drawLine(4,15,9,20,p);canvas.drawLine(14,5,19,10,p);
+                canvas.drawLine(12,22,22,21,p);
             }
             else if("settings".equals(kind)){
                 canvas.drawLine(3,7,8,7,p);canvas.drawCircle(10.5f,7,2.5f,p);canvas.drawLine(13,7,21,7,p);

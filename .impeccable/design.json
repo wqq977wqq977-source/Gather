@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-18T14:02:05Z",
+  "generatedAt": "2026-12-19T13:34:17Z",
   "title": "Design System: Gather · 私人资产",
   "extensions": {
     "colorMeta": {
@@ -1856,28 +1856,28 @@
         "displayName": "蓝调通栏",
         "role": "primary",
         "tonalRamp": [
-          "oklch(15.00% 0.1920 263.85)",
-          "oklch(26.43% 0.1920 263.85)",
-          "oklch(37.86% 0.1920 263.85)",
-          "oklch(49.29% 0.1920 263.85)",
-          "oklch(60.71% 0.1920 263.85)",
-          "oklch(72.14% 0.1920 263.85)",
-          "oklch(83.57% 0.1920 263.85)",
-          "oklch(95.00% 0.1920 263.85)"
+          "oklch(15.00% 0.0442 263.57)",
+          "oklch(26.43% 0.0942 263.57)",
+          "oklch(37.86% 0.1500 263.57)",
+          "oklch(49.29% 0.1923 263.57)",
+          "oklch(60.71% 0.1923 263.57)",
+          "oklch(72.14% 0.1441 263.57)",
+          "oklch(83.57% 0.0812 263.57)",
+          "oklch(95.00% 0.0236 263.57)"
         ]
       },
       "blue-night-masthead": {
         "displayName": "蓝调夜间通栏",
         "role": "primary",
         "tonalRamp": [
-          "oklch(15.00% 0.1259 263.88)",
-          "oklch(26.43% 0.1259 263.88)",
-          "oklch(37.86% 0.1259 263.88)",
-          "oklch(49.29% 0.1259 263.88)",
-          "oklch(60.71% 0.1259 263.88)",
-          "oklch(72.14% 0.1259 263.88)",
-          "oklch(83.57% 0.1259 263.88)",
-          "oklch(95.00% 0.1259 263.88)"
+          "oklch(15.00% 0.0250 261.33)",
+          "oklch(26.43% 0.0533 261.33)",
+          "oklch(37.86% 0.0848 261.33)",
+          "oklch(49.29% 0.1088 261.33)",
+          "oklch(60.71% 0.1088 261.33)",
+          "oklch(72.14% 0.0914 261.33)",
+          "oklch(83.57% 0.0565 261.33)",
+          "oklch(95.00% 0.0217 261.33)"
         ]
       },
       "blue-masthead-muted": {
@@ -2019,6 +2019,930 @@
           "oklch(83.57% 0.0666 19.65)",
           "oklch(95.00% 0.0666 19.65)"
         ]
+      },
+      "amber-paper": {
+        "displayName": "琥珀 · 纸面",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15.00% 0.0036 82.79)",
+          "oklch(26.43% 0.0077 82.79)",
+          "oklch(37.86% 0.0123 82.79)",
+          "oklch(49.29% 0.0158 82.79)",
+          "oklch(60.71% 0.0158 82.79)",
+          "oklch(72.14% 0.0133 82.79)",
+          "oklch(83.57% 0.0082 82.79)",
+          "oklch(95.00% 0.0031 82.79)"
+        ]
+      },
+      "amber-surface": {
+        "displayName": "琥珀 · 容器",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15.00% 0.0010 78.30)",
+          "oklch(26.43% 0.0022 78.30)",
+          "oklch(37.86% 0.0035 78.30)",
+          "oklch(49.29% 0.0045 78.30)",
+          "oklch(60.71% 0.0045 78.30)",
+          "oklch(72.14% 0.0037 78.30)",
+          "oklch(83.57% 0.0023 78.30)",
+          "oklch(95.00% 0.0009 78.30)"
+        ]
+      },
+      "amber-ink": {
+        "displayName": "琥珀 · 正文",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15.00% 0.0083 65.28)",
+          "oklch(26.43% 0.0177 65.28)",
+          "oklch(37.86% 0.0282 65.28)",
+          "oklch(49.29% 0.0362 65.28)",
+          "oklch(60.71% 0.0362 65.28)",
+          "oklch(72.14% 0.0304 65.28)",
+          "oklch(83.57% 0.0188 65.28)",
+          "oklch(95.00% 0.0072 65.28)"
+        ]
+      },
+      "amber-muted": {
+        "displayName": "琥珀 · 辅助文字",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15.00% 0.0096 66.57)",
+          "oklch(26.43% 0.0206 66.57)",
+          "oklch(37.86% 0.0328 66.57)",
+          "oklch(49.29% 0.0420 66.57)",
+          "oklch(60.71% 0.0420 66.57)",
+          "oklch(72.14% 0.0353 66.57)",
+          "oklch(83.57% 0.0218 66.57)",
+          "oklch(95.00% 0.0084 66.57)"
+        ]
+      },
+      "amber-line": {
+        "displayName": "琥珀 · 分隔线",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15.00% 0.0076 74.78)",
+          "oklch(26.43% 0.0162 74.78)",
+          "oklch(37.86% 0.0258 74.78)",
+          "oklch(49.29% 0.0331 74.78)",
+          "oklch(60.71% 0.0331 74.78)",
+          "oklch(72.14% 0.0278 74.78)",
+          "oklch(83.57% 0.0172 74.78)",
+          "oklch(95.00% 0.0066 74.78)"
+        ]
+      },
+      "amber-accent": {
+        "displayName": "琥珀 · 强调色",
+        "role": "primary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0289 51.60)",
+          "oklch(26.43% 0.0616 51.60)",
+          "oklch(37.86% 0.0978 51.60)",
+          "oklch(49.29% 0.1258 51.60)",
+          "oklch(60.71% 0.1258 51.60)",
+          "oklch(72.14% 0.1057 51.60)",
+          "oklch(83.57% 0.0654 51.60)",
+          "oklch(95.00% 0.0251 51.60)"
+        ]
+      },
+      "amber-pale": {
+        "displayName": "琥珀 · 选区底色",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0144 82.61)",
+          "oklch(26.43% 0.0307 82.61)",
+          "oklch(37.86% 0.0489 82.61)",
+          "oklch(49.29% 0.0627 82.61)",
+          "oklch(60.71% 0.0627 82.61)",
+          "oklch(72.14% 0.0526 82.61)",
+          "oklch(83.57% 0.0326 82.61)",
+          "oklch(95.00% 0.0125 82.61)"
+        ]
+      },
+      "amber-branch-1": {
+        "displayName": "琥珀 · 系列色 1",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0322 71.18)",
+          "oklch(26.43% 0.0568 71.18)",
+          "oklch(37.86% 0.0814 71.18)",
+          "oklch(49.29% 0.1060 71.18)",
+          "oklch(60.71% 0.1306 71.18)",
+          "oklch(72.14% 0.1240 71.18)",
+          "oklch(83.57% 0.0767 71.18)",
+          "oklch(95.00% 0.0295 71.18)"
+        ]
+      },
+      "amber-branch-2": {
+        "displayName": "琥珀 · 系列色 2",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0172 182.49)",
+          "oklch(26.43% 0.0367 182.49)",
+          "oklch(37.86% 0.0584 182.49)",
+          "oklch(49.29% 0.0749 182.49)",
+          "oklch(60.71% 0.0749 182.49)",
+          "oklch(72.14% 0.0629 182.49)",
+          "oklch(83.57% 0.0389 182.49)",
+          "oklch(95.00% 0.0149 182.49)"
+        ]
+      },
+      "amber-branch-3": {
+        "displayName": "琥珀 · 系列色 3",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0291 350.92)",
+          "oklch(26.43% 0.0621 350.92)",
+          "oklch(37.86% 0.0988 350.92)",
+          "oklch(49.29% 0.1267 350.92)",
+          "oklch(60.71% 0.1267 350.92)",
+          "oklch(72.14% 0.1064 350.92)",
+          "oklch(83.57% 0.0659 350.92)",
+          "oklch(95.00% 0.0253 350.92)"
+        ]
+      },
+      "amber-branch-4": {
+        "displayName": "琥珀 · 系列色 4",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0244 292.50)",
+          "oklch(26.43% 0.0520 292.50)",
+          "oklch(37.86% 0.0828 292.50)",
+          "oklch(49.29% 0.1062 292.50)",
+          "oklch(60.71% 0.1062 292.50)",
+          "oklch(72.14% 0.0892 292.50)",
+          "oklch(83.57% 0.0552 292.50)",
+          "oklch(95.00% 0.0212 292.50)"
+        ]
+      },
+      "amber-branch-5": {
+        "displayName": "琥珀 · 系列色 5",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0339 35.41)",
+          "oklch(26.43% 0.0722 35.41)",
+          "oklch(37.86% 0.1149 35.41)",
+          "oklch(49.29% 0.1474 35.41)",
+          "oklch(60.71% 0.1474 35.41)",
+          "oklch(72.14% 0.1238 35.41)",
+          "oklch(83.57% 0.0766 35.41)",
+          "oklch(95.00% 0.0254 35.41)"
+        ]
+      },
+      "amber-branch-6": {
+        "displayName": "琥珀 · 系列色 6",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0148 231.99)",
+          "oklch(26.43% 0.0315 231.99)",
+          "oklch(37.86% 0.0502 231.99)",
+          "oklch(49.29% 0.0644 231.99)",
+          "oklch(60.71% 0.0644 231.99)",
+          "oklch(72.14% 0.0541 231.99)",
+          "oklch(83.57% 0.0335 231.99)",
+          "oklch(95.00% 0.0128 231.99)"
+        ]
+      },
+      "amber-night-paper": {
+        "displayName": "琥珀夜间 · 纸面",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15.00% 0.0038 66.91)",
+          "oklch(26.43% 0.0082 66.91)",
+          "oklch(37.86% 0.0130 66.91)",
+          "oklch(49.29% 0.0167 66.91)",
+          "oklch(60.71% 0.0167 66.91)",
+          "oklch(72.14% 0.0140 66.91)",
+          "oklch(83.57% 0.0087 66.91)",
+          "oklch(95.00% 0.0033 66.91)"
+        ]
+      },
+      "amber-night-surface": {
+        "displayName": "琥珀夜间 · 容器",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15.00% 0.0047 66.91)",
+          "oklch(26.43% 0.0100 66.91)",
+          "oklch(37.86% 0.0159 66.91)",
+          "oklch(49.29% 0.0204 66.91)",
+          "oklch(60.71% 0.0204 66.91)",
+          "oklch(72.14% 0.0171 66.91)",
+          "oklch(83.57% 0.0106 66.91)",
+          "oklch(95.00% 0.0040 66.91)"
+        ]
+      },
+      "amber-night-ink": {
+        "displayName": "琥珀夜间 · 正文",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15.00% 0.0070 81.76)",
+          "oklch(26.43% 0.0149 81.76)",
+          "oklch(37.86% 0.0237 81.76)",
+          "oklch(49.29% 0.0304 81.76)",
+          "oklch(60.71% 0.0304 81.76)",
+          "oklch(72.14% 0.0255 81.76)",
+          "oklch(83.57% 0.0158 81.76)",
+          "oklch(95.00% 0.0060 81.76)"
+        ]
+      },
+      "amber-night-muted": {
+        "displayName": "琥珀夜间 · 辅助文字",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15.00% 0.0096 70.75)",
+          "oklch(26.43% 0.0206 70.75)",
+          "oklch(37.86% 0.0328 70.75)",
+          "oklch(49.29% 0.0421 70.75)",
+          "oklch(60.71% 0.0421 70.75)",
+          "oklch(72.14% 0.0354 70.75)",
+          "oklch(83.57% 0.0219 70.75)",
+          "oklch(95.00% 0.0084 70.75)"
+        ]
+      },
+      "amber-night-line": {
+        "displayName": "琥珀夜间 · 分隔线",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15.00% 0.0074 64.83)",
+          "oklch(26.43% 0.0159 64.83)",
+          "oklch(37.86% 0.0254 64.83)",
+          "oklch(49.29% 0.0325 64.83)",
+          "oklch(60.71% 0.0325 64.83)",
+          "oklch(72.14% 0.0273 64.83)",
+          "oklch(83.57% 0.0169 64.83)",
+          "oklch(95.00% 0.0065 64.83)"
+        ]
+      },
+      "amber-night-accent": {
+        "displayName": "琥珀夜间 · 强调色",
+        "role": "primary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0295 75.48)",
+          "oklch(26.43% 0.0556 75.48)",
+          "oklch(37.86% 0.0796 75.48)",
+          "oklch(49.29% 0.1037 75.48)",
+          "oklch(60.71% 0.1278 75.48)",
+          "oklch(72.14% 0.1080 75.48)",
+          "oklch(83.57% 0.0669 75.48)",
+          "oklch(95.00% 0.0257 75.48)"
+        ]
+      },
+      "amber-night-pale": {
+        "displayName": "琥珀夜间 · 选区底色",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0138 64.77)",
+          "oklch(26.43% 0.0295 64.77)",
+          "oklch(37.86% 0.0470 64.77)",
+          "oklch(49.29% 0.0603 64.77)",
+          "oklch(60.71% 0.0603 64.77)",
+          "oklch(72.14% 0.0506 64.77)",
+          "oklch(83.57% 0.0313 64.77)",
+          "oklch(95.00% 0.0120 64.77)"
+        ]
+      },
+      "amber-night-branch-1": {
+        "displayName": "琥珀夜间 · 系列色 1",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0311 78.82)",
+          "oklch(26.43% 0.0549 78.82)",
+          "oklch(37.86% 0.0786 78.82)",
+          "oklch(49.29% 0.1024 78.82)",
+          "oklch(60.71% 0.1262 78.82)",
+          "oklch(72.14% 0.1180 78.82)",
+          "oklch(83.57% 0.0730 78.82)",
+          "oklch(95.00% 0.0280 78.82)"
+        ]
+      },
+      "amber-night-branch-2": {
+        "displayName": "琥珀夜间 · 系列色 2",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0200 175.78)",
+          "oklch(26.43% 0.0427 175.78)",
+          "oklch(37.86% 0.0681 175.78)",
+          "oklch(49.29% 0.0873 175.78)",
+          "oklch(60.71% 0.0873 175.78)",
+          "oklch(72.14% 0.0733 175.78)",
+          "oklch(83.57% 0.0454 175.78)",
+          "oklch(95.00% 0.0174 175.78)"
+        ]
+      },
+      "amber-night-branch-3": {
+        "displayName": "琥珀夜间 · 系列色 3",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0193 42.23)",
+          "oklch(26.43% 0.0411 42.23)",
+          "oklch(37.86% 0.0654 42.23)",
+          "oklch(49.29% 0.0839 42.23)",
+          "oklch(60.71% 0.0839 42.23)",
+          "oklch(72.14% 0.0705 42.23)",
+          "oklch(83.57% 0.0436 42.23)",
+          "oklch(95.00% 0.0167 42.23)"
+        ]
+      },
+      "amber-night-branch-4": {
+        "displayName": "琥珀夜间 · 系列色 4",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0246 287.28)",
+          "oklch(26.43% 0.0525 287.28)",
+          "oklch(37.86% 0.0835 287.28)",
+          "oklch(49.29% 0.1071 287.28)",
+          "oklch(60.71% 0.1071 287.28)",
+          "oklch(72.14% 0.0900 287.28)",
+          "oklch(83.57% 0.0557 287.28)",
+          "oklch(95.00% 0.0214 287.28)"
+        ]
+      },
+      "amber-night-branch-5": {
+        "displayName": "琥珀夜间 · 系列色 5",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0328 32.20)",
+          "oklch(26.43% 0.0699 32.20)",
+          "oklch(37.86% 0.1112 32.20)",
+          "oklch(49.29% 0.1426 32.20)",
+          "oklch(60.71% 0.1426 32.20)",
+          "oklch(72.14% 0.1198 32.20)",
+          "oklch(83.57% 0.0741 32.20)",
+          "oklch(95.00% 0.0251 32.20)"
+        ]
+      },
+      "amber-night-branch-6": {
+        "displayName": "琥珀夜间 · 系列色 6",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0077 229.37)",
+          "oklch(26.43% 0.0164 229.37)",
+          "oklch(37.86% 0.0262 229.37)",
+          "oklch(49.29% 0.0336 229.37)",
+          "oklch(60.71% 0.0336 229.37)",
+          "oklch(72.14% 0.0282 229.37)",
+          "oklch(83.57% 0.0174 229.37)",
+          "oklch(95.00% 0.0067 229.37)"
+        ]
+      },
+      "tide-paper": {
+        "displayName": "潮汐 · 纸面",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15.00% 0.0017 207.14)",
+          "oklch(26.43% 0.0036 207.14)",
+          "oklch(37.86% 0.0058 207.14)",
+          "oklch(49.29% 0.0075 207.14)",
+          "oklch(60.71% 0.0075 207.14)",
+          "oklch(72.14% 0.0063 207.14)",
+          "oklch(83.57% 0.0039 207.14)",
+          "oklch(95.00% 0.0015 207.14)"
+        ]
+      },
+      "tide-surface": {
+        "displayName": "潮汐 · 容器",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15.00% 0.0000 0.00)",
+          "oklch(26.43% 0.0000 0.00)",
+          "oklch(37.86% 0.0000 0.00)",
+          "oklch(49.29% 0.0000 0.00)",
+          "oklch(60.71% 0.0000 0.00)",
+          "oklch(72.14% 0.0000 0.00)",
+          "oklch(83.57% 0.0000 0.00)",
+          "oklch(95.00% 0.0000 0.00)"
+        ]
+      },
+      "tide-ink": {
+        "displayName": "潮汐 · 正文",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15.00% 0.0114 225.77)",
+          "oklch(26.43% 0.0243 225.77)",
+          "oklch(37.86% 0.0387 225.77)",
+          "oklch(49.29% 0.0497 225.77)",
+          "oklch(60.71% 0.0497 225.77)",
+          "oklch(72.14% 0.0417 225.77)",
+          "oklch(83.57% 0.0258 225.77)",
+          "oklch(95.00% 0.0099 225.77)"
+        ]
+      },
+      "tide-muted": {
+        "displayName": "潮汐 · 辅助文字",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15.00% 0.0101 226.35)",
+          "oklch(26.43% 0.0216 226.35)",
+          "oklch(37.86% 0.0345 226.35)",
+          "oklch(49.29% 0.0442 226.35)",
+          "oklch(60.71% 0.0442 226.35)",
+          "oklch(72.14% 0.0371 226.35)",
+          "oklch(83.57% 0.0230 226.35)",
+          "oklch(95.00% 0.0088 226.35)"
+        ]
+      },
+      "tide-line": {
+        "displayName": "潮汐 · 分隔线",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15.00% 0.0055 209.80)",
+          "oklch(26.43% 0.0117 209.80)",
+          "oklch(37.86% 0.0187 209.80)",
+          "oklch(49.29% 0.0240 209.80)",
+          "oklch(60.71% 0.0240 209.80)",
+          "oklch(72.14% 0.0201 209.80)",
+          "oklch(83.57% 0.0124 209.80)",
+          "oklch(95.00% 0.0048 209.80)"
+        ]
+      },
+      "tide-accent": {
+        "displayName": "潮汐 · 强调色",
+        "role": "primary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0192 215.21)",
+          "oklch(26.43% 0.0409 215.21)",
+          "oklch(37.86% 0.0652 215.21)",
+          "oklch(49.29% 0.0836 215.21)",
+          "oklch(60.71% 0.0836 215.21)",
+          "oklch(72.14% 0.0702 215.21)",
+          "oklch(83.57% 0.0434 215.21)",
+          "oklch(95.00% 0.0167 215.21)"
+        ]
+      },
+      "tide-pale": {
+        "displayName": "潮汐 · 选区底色",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0081 203.08)",
+          "oklch(26.43% 0.0174 203.08)",
+          "oklch(37.86% 0.0277 203.08)",
+          "oklch(49.29% 0.0355 203.08)",
+          "oklch(60.71% 0.0355 203.08)",
+          "oklch(72.14% 0.0298 203.08)",
+          "oklch(83.57% 0.0184 203.08)",
+          "oklch(95.00% 0.0071 203.08)"
+        ]
+      },
+      "tide-branch-1": {
+        "displayName": "潮汐 · 系列色 1",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0228 200.14)",
+          "oklch(26.43% 0.0449 200.14)",
+          "oklch(37.86% 0.0643 200.14)",
+          "oklch(49.29% 0.0837 200.14)",
+          "oklch(60.71% 0.0991 200.14)",
+          "oklch(72.14% 0.0832 200.14)",
+          "oklch(83.57% 0.0515 200.14)",
+          "oklch(95.00% 0.0198 200.14)"
+        ]
+      },
+      "tide-branch-2": {
+        "displayName": "潮汐 · 系列色 2",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0301 254.61)",
+          "oklch(26.43% 0.0642 254.61)",
+          "oklch(37.86% 0.1022 254.61)",
+          "oklch(49.29% 0.1311 254.61)",
+          "oklch(60.71% 0.1311 254.61)",
+          "oklch(72.14% 0.1101 254.61)",
+          "oklch(83.57% 0.0681 254.61)",
+          "oklch(95.00% 0.0242 254.61)"
+        ]
+      },
+      "tide-branch-3": {
+        "displayName": "潮汐 · 系列色 3",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0294 63.11)",
+          "oklch(26.43% 0.0602 63.11)",
+          "oklch(37.86% 0.0862 63.11)",
+          "oklch(49.29% 0.1123 63.11)",
+          "oklch(60.71% 0.1279 63.11)",
+          "oklch(72.14% 0.1074 63.11)",
+          "oklch(83.57% 0.0665 63.11)",
+          "oklch(95.00% 0.0255 63.11)"
+        ]
+      },
+      "tide-branch-4": {
+        "displayName": "潮汐 · 系列色 4",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0285 298.93)",
+          "oklch(26.43% 0.0608 298.93)",
+          "oklch(37.86% 0.0969 298.93)",
+          "oklch(49.29% 0.1242 298.93)",
+          "oklch(60.71% 0.1242 298.93)",
+          "oklch(72.14% 0.1043 298.93)",
+          "oklch(83.57% 0.0646 298.93)",
+          "oklch(95.00% 0.0248 298.93)"
+        ]
+      },
+      "tide-branch-5": {
+        "displayName": "潮汐 · 系列色 5",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0332 4.36)",
+          "oklch(26.43% 0.0708 4.36)",
+          "oklch(37.86% 0.1128 4.36)",
+          "oklch(49.29% 0.1446 4.36)",
+          "oklch(60.71% 0.1446 4.36)",
+          "oklch(72.14% 0.1215 4.36)",
+          "oklch(83.57% 0.0752 4.36)",
+          "oklch(95.00% 0.0261 4.36)"
+        ]
+      },
+      "tide-branch-6": {
+        "displayName": "潮汐 · 系列色 6",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0211 164.66)",
+          "oklch(26.43% 0.0451 164.66)",
+          "oklch(37.86% 0.0718 164.66)",
+          "oklch(49.29% 0.0920 164.66)",
+          "oklch(60.71% 0.0920 164.66)",
+          "oklch(72.14% 0.0773 164.66)",
+          "oklch(83.57% 0.0478 164.66)",
+          "oklch(95.00% 0.0184 164.66)"
+        ]
+      },
+      "tide-night-paper": {
+        "displayName": "潮汐夜间 · 纸面",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15.00% 0.0080 224.83)",
+          "oklch(26.43% 0.0171 224.83)",
+          "oklch(37.86% 0.0272 224.83)",
+          "oklch(49.29% 0.0349 224.83)",
+          "oklch(60.71% 0.0349 224.83)",
+          "oklch(72.14% 0.0293 224.83)",
+          "oklch(83.57% 0.0181 224.83)",
+          "oklch(95.00% 0.0069 224.83)"
+        ]
+      },
+      "tide-night-surface": {
+        "displayName": "潮汐夜间 · 容器",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15.00% 0.0100 222.47)",
+          "oklch(26.43% 0.0213 222.47)",
+          "oklch(37.86% 0.0339 222.47)",
+          "oklch(49.29% 0.0435 222.47)",
+          "oklch(60.71% 0.0435 222.47)",
+          "oklch(72.14% 0.0366 222.47)",
+          "oklch(83.57% 0.0226 222.47)",
+          "oklch(95.00% 0.0087 222.47)"
+        ]
+      },
+      "tide-night-ink": {
+        "displayName": "潮汐夜间 · 正文",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15.00% 0.0046 208.14)",
+          "oklch(26.43% 0.0099 208.14)",
+          "oklch(37.86% 0.0158 208.14)",
+          "oklch(49.29% 0.0203 208.14)",
+          "oklch(60.71% 0.0203 208.14)",
+          "oklch(72.14% 0.0170 208.14)",
+          "oklch(83.57% 0.0105 208.14)",
+          "oklch(95.00% 0.0040 208.14)"
+        ]
+      },
+      "tide-night-muted": {
+        "displayName": "潮汐夜间 · 辅助文字",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15.00% 0.0102 209.08)",
+          "oklch(26.43% 0.0217 209.08)",
+          "oklch(37.86% 0.0346 209.08)",
+          "oklch(49.29% 0.0443 209.08)",
+          "oklch(60.71% 0.0443 209.08)",
+          "oklch(72.14% 0.0372 209.08)",
+          "oklch(83.57% 0.0230 209.08)",
+          "oklch(95.00% 0.0088 209.08)"
+        ]
+      },
+      "tide-night-line": {
+        "displayName": "潮汐夜间 · 分隔线",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15.00% 0.0115 217.03)",
+          "oklch(26.43% 0.0245 217.03)",
+          "oklch(37.86% 0.0391 217.03)",
+          "oklch(49.29% 0.0501 217.03)",
+          "oklch(60.71% 0.0501 217.03)",
+          "oklch(72.14% 0.0421 217.03)",
+          "oklch(83.57% 0.0260 217.03)",
+          "oklch(95.00% 0.0100 217.03)"
+        ]
+      },
+      "tide-night-accent": {
+        "displayName": "潮汐夜间 · 强调色",
+        "role": "primary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0236 200.06)",
+          "oklch(26.43% 0.0449 200.06)",
+          "oklch(37.86% 0.0643 200.06)",
+          "oklch(49.29% 0.0837 200.06)",
+          "oklch(60.71% 0.1028 200.06)",
+          "oklch(72.14% 0.0863 200.06)",
+          "oklch(83.57% 0.0534 200.06)",
+          "oklch(95.00% 0.0205 200.06)"
+        ]
+      },
+      "tide-night-pale": {
+        "displayName": "潮汐夜间 · 选区底色",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0134 219.41)",
+          "oklch(26.43% 0.0285 219.41)",
+          "oklch(37.86% 0.0454 219.41)",
+          "oklch(49.29% 0.0582 219.41)",
+          "oklch(60.71% 0.0582 219.41)",
+          "oklch(72.14% 0.0489 219.41)",
+          "oklch(83.57% 0.0303 219.41)",
+          "oklch(95.00% 0.0116 219.41)"
+        ]
+      },
+      "tide-night-branch-1": {
+        "displayName": "潮汐夜间 · 系列色 1",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0228 206.02)",
+          "oklch(26.43% 0.0452 206.02)",
+          "oklch(37.86% 0.0647 206.02)",
+          "oklch(49.29% 0.0843 206.02)",
+          "oklch(60.71% 0.0994 206.02)",
+          "oklch(72.14% 0.0835 206.02)",
+          "oklch(83.57% 0.0516 206.02)",
+          "oklch(95.00% 0.0198 206.02)"
+        ]
+      },
+      "tide-night-branch-2": {
+        "displayName": "潮汐夜间 · 系列色 2",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0301 266.03)",
+          "oklch(26.43% 0.0642 266.03)",
+          "oklch(37.86% 0.1022 266.03)",
+          "oklch(49.29% 0.1311 266.03)",
+          "oklch(60.71% 0.1311 266.03)",
+          "oklch(72.14% 0.1101 266.03)",
+          "oklch(83.57% 0.0681 266.03)",
+          "oklch(95.00% 0.0235 266.03)"
+        ]
+      },
+      "tide-night-branch-3": {
+        "displayName": "潮汐夜间 · 系列色 3",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0247 75.52)",
+          "oklch(26.43% 0.0526 75.52)",
+          "oklch(37.86% 0.0796 75.52)",
+          "oklch(49.29% 0.1037 75.52)",
+          "oklch(60.71% 0.1075 75.52)",
+          "oklch(72.14% 0.0903 75.52)",
+          "oklch(83.57% 0.0559 75.52)",
+          "oklch(95.00% 0.0215 75.52)"
+        ]
+      },
+      "tide-night-branch-4": {
+        "displayName": "潮汐夜间 · 系列色 4",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0267 294.79)",
+          "oklch(26.43% 0.0569 294.79)",
+          "oklch(37.86% 0.0906 294.79)",
+          "oklch(49.29% 0.1162 294.79)",
+          "oklch(60.71% 0.1162 294.79)",
+          "oklch(72.14% 0.0976 294.79)",
+          "oklch(83.57% 0.0604 294.79)",
+          "oklch(95.00% 0.0232 294.79)"
+        ]
+      },
+      "tide-night-branch-5": {
+        "displayName": "潮汐夜间 · 系列色 5",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0257 13.71)",
+          "oklch(26.43% 0.0548 13.71)",
+          "oklch(37.86% 0.0872 13.71)",
+          "oklch(49.29% 0.1118 13.71)",
+          "oklch(60.71% 0.1118 13.71)",
+          "oklch(72.14% 0.0939 13.71)",
+          "oklch(83.57% 0.0581 13.71)",
+          "oklch(95.00% 0.0223 13.71)"
+        ]
+      },
+      "tide-night-branch-6": {
+        "displayName": "潮汐夜间 · 系列色 6",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0256 169.78)",
+          "oklch(26.43% 0.0524 169.78)",
+          "oklch(37.86% 0.0751 169.78)",
+          "oklch(49.29% 0.0978 169.78)",
+          "oklch(60.71% 0.1116 169.78)",
+          "oklch(72.14% 0.0937 169.78)",
+          "oklch(83.57% 0.0580 169.78)",
+          "oklch(95.00% 0.0223 169.78)"
+        ]
+      },
+      "tide-masthead": {
+        "displayName": "潮汐 · 通栏",
+        "role": "primary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0074 199.00)",
+          "oklch(26.43% 0.0158 199.00)",
+          "oklch(37.86% 0.0251 199.00)",
+          "oklch(49.29% 0.0322 199.00)",
+          "oklch(60.71% 0.0322 199.00)",
+          "oklch(72.14% 0.0271 199.00)",
+          "oklch(83.57% 0.0167 199.00)",
+          "oklch(95.00% 0.0064 199.00)"
+        ]
+      },
+      "tide-night-masthead": {
+        "displayName": "潮汐夜间 · 通栏",
+        "role": "primary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0116 215.58)",
+          "oklch(26.43% 0.0247 215.58)",
+          "oklch(37.86% 0.0393 215.58)",
+          "oklch(49.29% 0.0504 215.58)",
+          "oklch(60.71% 0.0504 215.58)",
+          "oklch(72.14% 0.0424 215.58)",
+          "oklch(83.57% 0.0262 215.58)",
+          "oklch(95.00% 0.0100 215.58)"
+        ]
+      },
+      "tide-heading": {
+        "displayName": "潮汐 · 通栏文字",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15.00% 0.0131 216.64)",
+          "oklch(26.43% 0.0279 216.64)",
+          "oklch(37.86% 0.0445 216.64)",
+          "oklch(49.29% 0.0570 216.64)",
+          "oklch(60.71% 0.0570 216.64)",
+          "oklch(72.14% 0.0479 216.64)",
+          "oklch(83.57% 0.0296 216.64)",
+          "oklch(95.00% 0.0114 216.64)"
+        ]
+      },
+      "tide-night-heading": {
+        "displayName": "潮汐夜间 · 通栏文字",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15.00% 0.0081 205.23)",
+          "oklch(26.43% 0.0174 205.23)",
+          "oklch(37.86% 0.0277 205.23)",
+          "oklch(49.29% 0.0355 205.23)",
+          "oklch(60.71% 0.0355 205.23)",
+          "oklch(72.14% 0.0298 205.23)",
+          "oklch(83.57% 0.0184 205.23)",
+          "oklch(95.00% 0.0071 205.23)"
+        ]
+      },
+      "amber-map-cash": {
+        "displayName": "琥珀 · 现金余额色块",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0310 80.55)",
+          "oklch(26.43% 0.0546 80.55)",
+          "oklch(37.86% 0.0782 80.55)",
+          "oklch(49.29% 0.1019 80.55)",
+          "oklch(60.71% 0.1255 80.55)",
+          "oklch(72.14% 0.1159 80.55)",
+          "oklch(83.57% 0.0717 80.55)",
+          "oklch(95.00% 0.0276 80.55)"
+        ]
+      },
+      "amber-map-securities": {
+        "displayName": "琥珀 · 证券持仓色块",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0131 179.47)",
+          "oklch(26.43% 0.0279 179.47)",
+          "oklch(37.86% 0.0445 179.47)",
+          "oklch(49.29% 0.0571 179.47)",
+          "oklch(60.71% 0.0571 179.47)",
+          "oklch(72.14% 0.0479 179.47)",
+          "oklch(83.57% 0.0297 179.47)",
+          "oklch(95.00% 0.0114 179.47)"
+        ]
+      },
+      "amber-map-crypto": {
+        "displayName": "琥珀 · 数字货币色块",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0242 41.10)",
+          "oklch(26.43% 0.0515 41.10)",
+          "oklch(37.86% 0.0821 41.10)",
+          "oklch(49.29% 0.1052 41.10)",
+          "oklch(60.71% 0.1052 41.10)",
+          "oklch(72.14% 0.0884 41.10)",
+          "oklch(83.57% 0.0547 41.10)",
+          "oklch(95.00% 0.0210 41.10)"
+        ]
+      },
+      "amber-night-map-cash": {
+        "displayName": "琥珀夜间 · 现金余额色块",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0310 79.80)",
+          "oklch(26.43% 0.0547 79.80)",
+          "oklch(37.86% 0.0784 79.80)",
+          "oklch(49.29% 0.1021 79.80)",
+          "oklch(60.71% 0.1258 79.80)",
+          "oklch(72.14% 0.1147 79.80)",
+          "oklch(83.57% 0.0710 79.80)",
+          "oklch(95.00% 0.0273 79.80)"
+        ]
+      },
+      "amber-night-map-securities": {
+        "displayName": "琥珀夜间 · 证券持仓色块",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0149 183.21)",
+          "oklch(26.43% 0.0318 183.21)",
+          "oklch(37.86% 0.0506 183.21)",
+          "oklch(49.29% 0.0649 183.21)",
+          "oklch(60.71% 0.0649 183.21)",
+          "oklch(72.14% 0.0545 183.21)",
+          "oklch(83.57% 0.0337 183.21)",
+          "oklch(95.00% 0.0129 183.21)"
+        ]
+      },
+      "amber-night-map-crypto": {
+        "displayName": "琥珀夜间 · 数字货币色块",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0279 33.32)",
+          "oklch(26.43% 0.0594 33.32)",
+          "oklch(37.86% 0.0946 33.32)",
+          "oklch(49.29% 0.1214 33.32)",
+          "oklch(60.71% 0.1214 33.32)",
+          "oklch(72.14% 0.1019 33.32)",
+          "oklch(83.57% 0.0631 33.32)",
+          "oklch(95.00% 0.0242 33.32)"
+        ]
+      },
+      "amber-map-dark": {
+        "displayName": "琥珀 · 色块深字",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15.00% 0.0097 61.39)",
+          "oklch(26.43% 0.0208 61.39)",
+          "oklch(37.86% 0.0331 61.39)",
+          "oklch(49.29% 0.0425 61.39)",
+          "oklch(60.71% 0.0425 61.39)",
+          "oklch(72.14% 0.0357 61.39)",
+          "oklch(83.57% 0.0221 61.39)",
+          "oklch(95.00% 0.0085 61.39)"
+        ]
+      },
+      "amber-map-light": {
+        "displayName": "琥珀 · 色块浅字",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15.00% 0.0036 82.79)",
+          "oklch(26.43% 0.0077 82.79)",
+          "oklch(37.86% 0.0123 82.79)",
+          "oklch(49.29% 0.0158 82.79)",
+          "oklch(60.71% 0.0158 82.79)",
+          "oklch(72.14% 0.0133 82.79)",
+          "oklch(83.57% 0.0082 82.79)",
+          "oklch(95.00% 0.0031 82.79)"
+        ]
+      },
+      "pencil-highlight": {
+        "displayName": "彩铅 · 标题下划笔迹",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0259 88.77)",
+          "oklch(26.43% 0.0540 88.77)",
+          "oklch(37.86% 0.0773 88.77)",
+          "oklch(49.29% 0.1007 88.77)",
+          "oklch(60.71% 0.1128 88.77)",
+          "oklch(72.14% 0.0947 88.77)",
+          "oklch(83.57% 0.0586 88.77)",
+          "oklch(95.00% 0.0225 88.77)"
+        ]
+      },
+      "pencil-night-highlight": {
+        "displayName": "彩铅夜间 · 标题下划笔迹",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15.00% 0.0178 65.00)",
+          "oklch(26.43% 0.0379 65.00)",
+          "oklch(37.86% 0.0604 65.00)",
+          "oklch(49.29% 0.0774 65.00)",
+          "oklch(60.71% 0.0774 65.00)",
+          "oklch(72.14% 0.0650 65.00)",
+          "oklch(83.57% 0.0402 65.00)",
+          "oklch(95.00% 0.0154 65.00)"
+        ]
       }
     },
     "typographyMeta": {
@@ -2047,8 +2971,8 @@
         "purpose": "清屿与蓝调的 Gather 字标按可用宽度排版。"
       },
       "headline": {
-        "displayName": "月相总览标题",
-        "purpose": "月相总览标题按可用宽度排版。"
+        "displayName": "常规总览标题",
+        "purpose": "月相、琥珀和潮汐的总览标题按可用宽度排版。"
       },
       "page-title": {
         "displayName": "页面标题",
@@ -2121,6 +3045,38 @@
       "seal-button": {
         "displayName": "朱印按钮",
         "purpose": "朱印按钮。"
+      },
+      "amber-display": {
+        "displayName": "琥珀总资产",
+        "purpose": "琥珀总资产按可用宽度排版。"
+      },
+      "tide-display": {
+        "displayName": "潮汐总资产",
+        "purpose": "潮汐总额区与顶栏共用标题色。"
+      },
+      "amber-share": {
+        "displayName": "琥珀大区块占比",
+        "purpose": "色块高度超过 133dp 时按剩余空间缩放。"
+      },
+      "amber-share-small": {
+        "displayName": "琥珀小区块占比",
+        "purpose": "较矮的色块先保留比例，精确金额见下方清单。"
+      },
+      "amber-amount": {
+        "displayName": "琥珀分类金额",
+        "purpose": "各类金额右对齐，末列留给占比。"
+      },
+      "tide-change": {
+        "displayName": "潮汐单日增减",
+        "purpose": "选中日的金额或记录状态。"
+      },
+      "pencil-section": {
+        "displayName": "彩铅分区标题",
+        "purpose": "标题下的笔迹长度随文字实测宽度变化。"
+      },
+      "seal-section": {
+        "displayName": "朱印分区标题",
+        "purpose": "分区标题与编辑面板标题共用。"
       }
     },
     "shadows": [
@@ -2145,16 +3101,33 @@
         "name": "stable-pencil",
         "value": "deterministic",
         "purpose": "彩铅纹理和路径重绘时保持稳定。"
+      },
+      {
+        "name": "tide-cursor",
+        "value": "160ms DecelerateInterpolator(2.2)",
+        "purpose": "点按或按键切换日期时平移选中底色，拖动或关闭系统动画时立即定位。"
       }
     ],
     "breakpoints": [
+      {
+        "name": "sankey-narrow-canvas",
+        "value": "346dp"
+      },
       {
         "name": "narrow-gutter",
         "value": "360dp"
       },
       {
+        "name": "overview-stack",
+        "value": "375dp"
+      },
+      {
         "name": "distribution-row",
         "value": "376dp"
+      },
+      {
+        "name": "short-landscape-height",
+        "value": "520dp"
       },
       {
         "name": "content-max",
@@ -2175,19 +3148,19 @@
       "sankeyRibbonStroke": "0.55dp",
       "pencilRibbonStroke": "0.85dp",
       "pencilStroke": "0.55dp",
-      "pencilSpacing": "2.3dp"
+      "pencilSpacing": "2.3dp",
+      "softRadiusScale": 1.35,
+      "softRadiusMax": "24dp",
+      "amberTileRadiusMax": "9dp",
+      "amberTileInsetMax": "1.7dp",
+      "amberSelectedStroke": "1.6dp",
+      "tideBarWidthMax": "18dp",
+      "tideTrackWidthMax": "32dp",
+      "tideFocusStroke": "1.5dp"
     },
-    "previewNotes": "下列片段为原生 Android 组件的静态设计对照，主题取自 SketchStyle。浏览器以 px 近似 dp 和 sp，字形依赖本机字体。面板色阶用 OKLCH 插值展示，实际配色以 DESIGN.md 为准。超过 1.15 倍系统字号时，分布图与图例改为上下排列。"
+    "previewNotes": "下列片段是原生 Android 组件的静态设计对照，主题取自 SketchStyle，金额均为示例。浏览器以 px 近似 dp 和 sp，字形依赖本机字体。面板色阶用 OKLCH 插值展示，实际配色以 DESIGN.md 为准。系统字号超过 1.1 倍时，趋势摘要和月相账户数值分行。超过 1.15 倍时，分布图与图例改为上下排列，桑基图收窄列间距。持仓详情按系统字号逐行测量标签和数值。两者同排时至少间隔 12dp，宽度不足时将数值移到标签下方，间隔 4dp，保持右对齐。内容超出弹窗高度时，详情区可上下滚动，标题和操作按钮留在原位。"
   },
   "components": [
-    {
-      "name": "清屿 · 主按钮",
-      "kind": "button",
-      "refersTo": "button-primary-mint",
-      "description": "账户详情的主操作。",
-      "html": "<div class=\"ds-preview\" lang=\"zh-CN\"><button class=\"ds-save\">更新现金余额</button></div>",
-      "css": ".ds-preview{--ds-paper:#FCFDFB;--ds-ink:#15312B;--ds-muted:#536B63;--ds-accent:#00765A;--ds-pale:#D7F3E4;--ds-surface:#FFFFFF;--ds-line:#DBE8E1;background:var(--ds-paper);color:var(--ds-ink);font:14px sans-serif;padding:16px;max-width:380px;font-variant-numeric:tabular-nums}@media(prefers-color-scheme:dark){.ds-preview{--ds-paper:#101E1B;--ds-ink:#EDF9F2;--ds-muted:#ACC7BC;--ds-accent:#7BE0BB;--ds-pale:#214D40;--ds-surface:#1A2D28;--ds-line:#334C43}}.ds-save{font:inherit;padding:10px 12px;min-height:52px;width:100%;font-weight:700;background:var(--ds-accent);color:#fff;border:0;border-radius:12px}@media(prefers-color-scheme:dark){.ds-save{color:var(--ds-paper)}}.ds-preview button{cursor:pointer}.ds-preview button:hover{filter:brightness(.94)}.ds-preview button:focus-visible{outline:2px solid var(--ds-accent);outline-offset:2px}.ds-preview button:active{opacity:.78}"
-    },
     {
       "name": "彩铅 · 主按钮",
       "kind": "button",
@@ -2205,28 +3178,20 @@
       "css": ".ds-preview{--ds-paper:#FCF9EF;--ds-ink:#302E29;--ds-muted:#655E52;--ds-accent:#295E8B;--ds-pale:#DCEAD1;--ds-surface:#FFFDF6;--ds-line:#D6CDB7;background:var(--ds-paper);color:var(--ds-ink);font:14px \"LXGW WenKai\",cursive;padding:16px;max-width:380px;font-variant-numeric:tabular-nums}@media(prefers-color-scheme:dark){.ds-preview{--ds-paper:#24231F;--ds-ink:#F4F0E5;--ds-muted:#C7C5B9;--ds-accent:#A4CBE6;--ds-pale:#354944;--ds-surface:#302E29;--ds-line:#5B615C}}.ds-edit{font:inherit;padding:10px 12px;min-height:52px;width:100%;border:1px solid var(--ds-line);border-radius:7px 8px 6px 9px / 8px 7px 9px 6px;background:var(--ds-surface);color:var(--ds-ink)}.ds-edit:hover{background:var(--ds-pale)}.ds-preview button{cursor:pointer}.ds-preview button:hover{filter:brightness(.94)}.ds-preview button:focus-visible{outline:2px solid var(--ds-accent);outline-offset:2px}.ds-preview button:active{opacity:.78}"
     },
     {
-      "name": "蓝调 · 文字操作",
-      "kind": "button",
-      "refersTo": "button-text",
-      "description": "桑基图缩放使用文字按钮。",
-      "html": "<div class=\"ds-preview\" lang=\"zh-CN\"><button class=\"ds-text\">放大细看</button></div>",
-      "css": ".ds-preview{--ds-paper:#F8FAFF;--ds-ink:#142447;--ds-muted:#53617C;--ds-accent:#1647BD;--ds-pale:#E0E9FF;--ds-surface:#FFFFFF;--ds-line:#D7DEED;background:var(--ds-paper);color:var(--ds-ink);font:14px sans-serif;padding:16px;max-width:380px;font-variant-numeric:tabular-nums}@media(prefers-color-scheme:dark){.ds-preview{--ds-paper:#10192A;--ds-ink:#F1F5FF;--ds-muted:#AFC2E5;--ds-accent:#99BFFF;--ds-pale:#253E70;--ds-surface:#1B2840;--ds-line:#364660}}.ds-text{font:700 13px sans-serif;padding:0 12px;min-height:48px;border:0;color:var(--ds-accent);background:transparent}.ds-text:hover{background:var(--ds-pale)}.ds-preview button{cursor:pointer}.ds-preview button:hover{filter:brightness(.94)}.ds-preview button:focus-visible{outline:2px solid var(--ds-accent);outline-offset:2px}.ds-preview button:active{opacity:.78}"
-    },
-    {
       "name": "彩铅 · 账户输入",
       "kind": "input",
       "refersTo": "input",
       "description": "名称上方保留独立标签。",
       "html": "<div class=\"ds-preview\" lang=\"zh-CN\"><label class=\"ds-label\">账户名称<input class=\"ds-field\" placeholder=\"例如：招商银行 / 股票账户\"></label></div>",
-      "css": ".ds-preview{--ds-paper:#FCF9EF;--ds-ink:#302E29;--ds-muted:#655E52;--ds-accent:#295E8B;--ds-pale:#DCEAD1;--ds-surface:#FFFDF6;--ds-line:#D6CDB7;background:var(--ds-paper);color:var(--ds-ink);font:14px \"LXGW WenKai\",cursive;padding:16px;max-width:380px;font-variant-numeric:tabular-nums}@media(prefers-color-scheme:dark){.ds-preview{--ds-paper:#24231F;--ds-ink:#F4F0E5;--ds-muted:#C7C5B9;--ds-accent:#A4CBE6;--ds-pale:#354944;--ds-surface:#302E29;--ds-line:#5B615C}}.ds-label{display:block;color:var(--ds-muted);font-size:13px}.ds-field{border:1px solid var(--ds-line);border-radius:7px 8px 6px 9px / 8px 7px 9px 6px;display:block;margin-top:8px;min-height:50px;width:100%;box-sizing:border-box;font:16px \"LXGW WenKai\",cursive;color:var(--ds-ink);background:var(--ds-paper);padding:12px 14px;caret-color:var(--ds-accent)}.ds-field::placeholder{color:var(--ds-muted)}.ds-field::selection{background:var(--ds-pale)}.ds-field:hover{border-color:var(--ds-accent)}.ds-field:focus-visible{outline:2px solid var(--ds-accent);outline-offset:2px}"
+      "css": ".ds-preview{--ds-paper:#FCF9EF;--ds-ink:#302E29;--ds-muted:#655E52;--ds-accent:#295E8B;--ds-pale:#DCEAD1;--ds-surface:#FFFDF6;--ds-line:#D6CDB7;background:var(--ds-paper);color:var(--ds-ink);font:14px \"LXGW WenKai\",cursive;padding:16px;max-width:380px;font-variant-numeric:tabular-nums}@media(prefers-color-scheme:dark){.ds-preview{--ds-paper:#24231F;--ds-ink:#F4F0E5;--ds-muted:#C7C5B9;--ds-accent:#A4CBE6;--ds-pale:#354944;--ds-surface:#302E29;--ds-line:#5B615C}}.ds-label{display:block;color:var(--ds-muted);font-size:13px}.ds-field{border:1px solid var(--ds-line);border-radius:7px 8px 6px 9px / 8px 7px 9px 6px;display:block;margin-top:8px;min-height:50px;width:100%;box-sizing:border-box;font:16px \"LXGW WenKai\",cursive;color:var(--ds-ink);background:var(--ds-paper);padding:12px 14px;caret-color:var(--ds-accent)}.ds-field::placeholder{color:var(--ds-muted)}.ds-field::selection{background:color-mix(in srgb,var(--ds-paper),var(--ds-accent) 32%)}.ds-field:hover{border-color:var(--ds-accent)}.ds-field:focus-visible{outline:2px solid var(--ds-accent);outline-offset:2px}.ds-field:active{background:var(--ds-pale);border-color:var(--ds-accent)}"
     },
     {
-      "name": "清屿 · 四项导航",
+      "name": "清屿 · 主操作与四项导航",
       "kind": "nav",
       "refersTo": "navigation-active",
-      "description": "默认顺序，示例中已进入总览。",
-      "html": "<div class=\"ds-preview\" lang=\"zh-CN\"><nav class=\"ds-nav\" aria-label=\"主导航\"><button><span><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"17\" rx=\"2\"/><path d=\"M3 10H21M8 2V7M16 2V7M7 14h.1M12 14h.1M17 14h.1M7 18h.1M12 18h.1M17 18h.1\"/></svg></span>日历</button><button aria-current=\"page\"><span><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\"/></svg></span>总览</button><button><span><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\"><path d=\"M4 20H21M6 16V11M12 16V4M18 16V8\"/></svg></span>统计</button><button><span><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\"><path d=\"M4 4V20H21M7 15L12 10L16 12L21 5\"/></svg></span>持仓</button></nav></div>",
-      "css": ".ds-preview{--ds-paper:#FCFDFB;--ds-ink:#15312B;--ds-muted:#536B63;--ds-accent:#00765A;--ds-pale:#D7F3E4;--ds-surface:#FFFFFF;--ds-line:#DBE8E1;background:var(--ds-paper);color:var(--ds-ink);font:14px sans-serif;padding:16px;max-width:380px;font-variant-numeric:tabular-nums}@media(prefers-color-scheme:dark){.ds-preview{--ds-paper:#101E1B;--ds-ink:#EDF9F2;--ds-muted:#ACC7BC;--ds-accent:#7BE0BB;--ds-pale:#214D40;--ds-surface:#1A2D28;--ds-line:#334C43}}.ds-nav{display:flex;padding:5px 8px 4px;border-top:1px solid var(--ds-line)}.ds-nav button{flex:1;background:none;border:0;font:12px sans-serif;color:var(--ds-muted);min-height:64px;padding:0}.ds-nav span{display:grid;place-items:center;width:min(52px,100%);height:30px;margin:0 auto 5px;border-radius:16px}.ds-nav [aria-current]{color:var(--ds-accent);font-weight:bold}.ds-nav [aria-current] span,.ds-nav button:hover span{background:var(--ds-pale)}.ds-preview button{cursor:pointer}.ds-preview button:hover{filter:brightness(.94)}.ds-preview button:focus-visible{outline:2px solid var(--ds-accent);outline-offset:2px}.ds-preview button:active{opacity:.78}"
+      "description": "账户详情沿用总览的导航选中状态，示例采用默认顺序。",
+      "html": "<div class=\"ds-preview\" lang=\"zh-CN\"><button class=\"ds-save\">更新现金余额</button><nav class=\"ds-nav\" aria-label=\"主导航\"><button><span><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"17\" rx=\"2\"/><path d=\"M3 10H21M8 2V7M16 2V7M7 14h.1M12 14h.1M17 14h.1M7 18h.1M12 18h.1M17 18h.1\"/></svg></span>日历</button><button aria-current=\"page\"><span><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\"/></svg></span>总览</button><button><span><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\"><path d=\"M4 20H21M6 16V11M12 16V4M18 16V8\"/></svg></span>统计</button><button><span><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\"><path d=\"M4 4V20H21M7 15L12 10L16 12L21 5\"/></svg></span>持仓</button></nav></div>",
+      "css": ".ds-preview{--ds-paper:#FCFDFB;--ds-ink:#15312B;--ds-muted:#536B63;--ds-accent:#00765A;--ds-pale:#D7F3E4;--ds-surface:#FFFFFF;--ds-line:#DBE8E1;background:var(--ds-paper);color:var(--ds-ink);font:14px sans-serif;padding:16px;max-width:380px;font-variant-numeric:tabular-nums}@media(prefers-color-scheme:dark){.ds-preview{--ds-paper:#101E1B;--ds-ink:#EDF9F2;--ds-muted:#ACC7BC;--ds-accent:#7BE0BB;--ds-pale:#214D40;--ds-surface:#1A2D28;--ds-line:#334C43}}.ds-save{font:inherit;padding:10px 12px;min-height:52px;width:100%;font-weight:700;background:var(--ds-accent);color:#fff;border:0;border-radius:12px}@media(prefers-color-scheme:dark){.ds-save{color:var(--ds-paper)}}.ds-nav{margin-top:16px;display:flex;padding:5px 8px 4px;border-top:1px solid var(--ds-line)}.ds-nav button{flex:1;background:none;border:0;font:12px sans-serif;color:var(--ds-muted);min-height:64px;padding:0}.ds-nav span{display:grid;place-items:center;width:min(52px,100%);height:30px;margin:0 auto 5px;border-radius:16px}.ds-nav [aria-current]{color:var(--ds-accent);font-weight:bold}.ds-nav [aria-current] span,.ds-nav button:hover span{background:var(--ds-pale)}.ds-preview button{cursor:pointer}.ds-preview button:hover{filter:brightness(.94)}.ds-preview button:focus-visible{outline:2px solid var(--ds-accent);outline-offset:2px}.ds-preview button:active{opacity:.78}"
     },
     {
       "name": "月相 · 统计日期范围",
@@ -2234,7 +3199,7 @@
       "refersTo": "range-active",
       "description": "常暗配色下选中近 30 天。",
       "html": "<div class=\"ds-preview\" lang=\"zh-CN\"><div class=\"ds-range\" role=\"group\" aria-label=\"统计范围\"><button aria-pressed=\"false\">近 7 天</button><button aria-pressed=\"true\">近 30 天</button><button aria-pressed=\"false\">近 90 天</button><button aria-pressed=\"false\">全部</button></div></div>",
-      "css": ".ds-preview{--ds-paper:#161923;--ds-ink:#F8F6EF;--ds-muted:#B4B6C6;--ds-accent:#D4C3FE;--ds-pale:#373250;--ds-surface:#28293B;--ds-line:#35384A;background:var(--ds-paper);color:var(--ds-ink);font:14px sans-serif;padding:16px;max-width:380px;font-variant-numeric:tabular-nums}.ds-range{display:flex;padding:4px;background:var(--ds-surface);border-radius:14px}.ds-range button{flex:1;min-height:48px;font:13px sans-serif;border:0;padding:0 2px;color:var(--ds-muted);background:transparent;border-radius:10px}.ds-range [aria-pressed=true],.ds-range button:hover{color:var(--ds-accent);background:var(--ds-pale);font-weight:bold}.ds-preview button{cursor:pointer}.ds-preview button:hover{filter:brightness(.94)}.ds-preview button:focus-visible{outline:2px solid var(--ds-accent);outline-offset:2px}.ds-preview button:active{opacity:.78}"
+      "css": ".ds-preview{--ds-paper:#161923;--ds-ink:#F8F6EF;--ds-muted:#B4B6C6;--ds-accent:#D4C3FE;--ds-pale:#373250;--ds-surface:#28293B;--ds-line:#35384A;background:var(--ds-paper);color:var(--ds-ink);font:14px sans-serif;padding:16px;max-width:380px;font-variant-numeric:tabular-nums}.ds-range{display:flex;padding:4px;background:var(--ds-surface);border-radius:18.9px}.ds-range button{flex:1;min-height:48px;font:13px sans-serif;border:0;padding:0 2px;color:var(--ds-muted);background:transparent;border-radius:13.5px}.ds-range [aria-pressed=true],.ds-range button:hover{color:var(--ds-accent);background:var(--ds-pale);font-weight:bold}.ds-preview button{cursor:pointer}.ds-preview button:hover{filter:brightness(.94)}.ds-preview button:focus-visible{outline:2px solid var(--ds-accent);outline-offset:2px}.ds-preview button:active{opacity:.78}"
     },
     {
       "name": "朱印 · 日历选中日",
@@ -2242,15 +3207,15 @@
       "refersTo": "seal-date",
       "description": "保留日期与变化金额，实色选区独立于涨跌配色。",
       "html": "<div class=\"ds-preview\" lang=\"zh-CN\"><div class=\"ds-month\">资产月历<span aria-label=\"2026 年\">二〇<br>二六</span></div><div class=\"ds-days\" role=\"group\" aria-label=\"示例日期\"><button aria-pressed=\"false\">14<small>—</small></button><button aria-pressed=\"false\">15<small>—</small></button><button aria-pressed=\"false\">16<small>—</small></button><button aria-pressed=\"false\">17<small>—</small></button><button aria-pressed=\"true\">18<small>+3520</small></button><button aria-pressed=\"false\">19<small>—</small></button><button aria-pressed=\"false\">20<small>—</small></button></div><small class=\"ds-caption\">示例</small></div>",
-      "css": ".ds-preview{--ds-paper:#F9F5ED;--ds-ink:#302525;--ds-muted:#71655C;--ds-accent:#A63723;--ds-pale:#F5DFD4;--ds-surface:#FFFCF6;--ds-line:#D9CBB8;background:var(--ds-paper);color:var(--ds-ink);font:14px serif;padding:16px;max-width:380px;font-variant-numeric:tabular-nums}@media(prefers-color-scheme:dark){.ds-preview{--ds-paper:#251D1A;--ds-ink:#FCF1DF;--ds-muted:#D2BDAB;--ds-accent:#FFA18D;--ds-pale:#562E28;--ds-surface:#322723;--ds-line:#574239}}.ds-month{display:flex;align-items:center;gap:7px;font-size:26px;font-weight:bold;border-bottom:3px double var(--ds-ink);padding-bottom:8px}.ds-month span,.ds-days [aria-pressed=true]{color:#fff;background:var(--ds-accent)}.ds-month span{display:grid;place-content:center;width:31px;height:31px;font:11px serif}.ds-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;padding:12px 0}.ds-days button{font:16px serif;border:0;color:var(--ds-ink);background:transparent;border-radius:3px;min-height:50px;padding:0}.ds-days button:hover:not([aria-pressed=true]){background:var(--ds-pale)}.ds-days small{display:block;font-size:10px}.ds-caption{color:var(--ds-muted)}@media(prefers-color-scheme:dark){.ds-month span,.ds-days [aria-pressed=true]{color:var(--ds-paper)}}.ds-preview button{cursor:pointer}.ds-preview button:hover{filter:brightness(.94)}.ds-preview button:focus-visible{outline:2px solid var(--ds-accent);outline-offset:2px}.ds-preview button:active{opacity:.78}"
+      "css": ".ds-preview{--ds-paper:#F9F5ED;--ds-ink:#302525;--ds-muted:#71655C;--ds-accent:#A63723;--ds-pale:#F5DFD4;--ds-surface:#FFFCF6;--ds-line:#D9CBB8;background:var(--ds-paper);color:var(--ds-ink);font:14px serif;padding:16px;max-width:380px;font-variant-numeric:tabular-nums}@media(prefers-color-scheme:dark){.ds-preview{--ds-paper:#251D1A;--ds-ink:#FCF1DF;--ds-muted:#D2BDAB;--ds-accent:#FFA18D;--ds-pale:#562E28;--ds-surface:#322723;--ds-line:#574239}}.ds-month{display:flex;align-items:center;gap:7px;font-size:26px;font-weight:bold;border-bottom:3px double var(--ds-ink);padding-bottom:8px}.ds-month span,.ds-days [aria-pressed=true]{color:#fff;background:var(--ds-accent)}.ds-month span{display:grid;place-content:center;width:31px;height:31px;font:11px serif}.ds-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;padding:12px 0}.ds-days button{font:17px serif;border:0;color:var(--ds-ink);background:transparent;border-radius:3px;min-height:50px;padding:0}.ds-days button:hover:not([aria-pressed=true]){background:var(--ds-pale)}.ds-days small{display:block;font-size:11px}.ds-caption{color:var(--ds-muted)}@media(prefers-color-scheme:dark){.ds-month span,.ds-days [aria-pressed=true]{color:var(--ds-paper)}}.ds-preview button{cursor:pointer}.ds-preview button:hover{filter:brightness(.94)}.ds-preview button:focus-visible{outline:2px solid var(--ds-accent);outline-offset:2px}.ds-preview button:active{opacity:.78}"
     },
     {
-      "name": "蓝调 · 通栏总额",
+      "name": "蓝调 · 通栏总额与文字操作",
       "kind": "card",
       "refersTo": "blue-masthead",
-      "description": "示例账本的蓝色通栏与总额区相接。",
-      "html": "<div class=\"ds-preview\" lang=\"zh-CN\"><div class=\"ds-total\"><div class=\"ds-brand\">Gather<small>示例</small></div><span>总资产 · CNY</span><div class=\"ds-money\"><small>¥ </small>1,286,408<span>.36</span></div></div></div>",
-      "css": ".ds-preview{--ds-paper:#F8FAFF;--ds-ink:#142447;--ds-accent:#1647BD;--ds-masthead:#1745BB;background:var(--ds-paper);color:var(--ds-ink);font:14px sans-serif;padding:16px;max-width:380px;font-variant-numeric:tabular-nums}@media(prefers-color-scheme:dark){.ds-preview{--ds-paper:#10192A;--ds-ink:#F1F5FF;--ds-accent:#99BFFF;--ds-masthead:#19377E}}.ds-total{background:var(--ds-masthead);padding:11px 22px 23px;border-radius:0 0 26px 26px;color:#fff;container-type:inline-size}.ds-brand{font:800 24px Manrope,sans-serif;letter-spacing:-.035em;display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}.ds-brand small,.ds-total>span{font:13px sans-serif;color:#E1ECFF;letter-spacing:normal}.ds-money{font:800 min(42px,14cqi) Manrope,sans-serif;letter-spacing:-.025em;margin-top:5px;white-space:nowrap}.ds-money small{font-size:52%}.ds-money span{font-size:62%}"
+      "description": "示例账本的蓝色通栏与总额区相接，持仓区保留文字操作。",
+      "html": "<div class=\"ds-preview\" lang=\"zh-CN\"><div class=\"ds-total\"><div class=\"ds-brand\">Gather<small>示例</small></div><span>总资产 · CNY</span><div class=\"ds-money\"><small>¥ </small>1,286,408<span>.36</span></div></div><div class=\"ds-positions\">我的持仓<button class=\"ds-text\">全部持仓<svg viewBox=\"0 0 14 14\" width=\"14\" height=\"14\" aria-hidden=\"true\"><path d=\"M5 3l4 4-4 4\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></button></div></div>",
+      "css": ".ds-preview{--ds-paper:#F8FAFF;--ds-ink:#142447;--ds-accent:#1647BD;--ds-pale:#E0E9FF;--ds-masthead:#1646BC;background:var(--ds-paper);color:var(--ds-ink);font:14px sans-serif;padding:16px;max-width:380px;font-variant-numeric:tabular-nums}@media(prefers-color-scheme:dark){.ds-preview{--ds-paper:#10192A;--ds-ink:#F1F5FF;--ds-accent:#99BFFF;--ds-pale:#253E70;--ds-masthead:#173772}}.ds-total{background:var(--ds-masthead);padding:11px 22px 23px;border-radius:0 0 20px 20px;color:#fff;container-type:inline-size}.ds-brand{font:800 24px Manrope,sans-serif;letter-spacing:-.035em;display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}.ds-brand small,.ds-total>span{font:13px sans-serif;color:#E1ECFF;letter-spacing:normal}.ds-money{font:800 min(42px,13cqi) Manrope,sans-serif;letter-spacing:-.025em;margin-top:5px;white-space:nowrap}.ds-money small{font-size:52%}.ds-money span{font-size:62%}.ds-positions{display:flex;align-items:center;justify-content:space-between;font:700 17px sans-serif;padding-top:12px}.ds-text{font:700 13px sans-serif;display:flex;gap:3px;align-items:center;padding:0 0 0 8px;min-height:48px;border:0;color:var(--ds-accent);background:transparent}.ds-text:hover{background:var(--ds-pale)}.ds-preview button{cursor:pointer}.ds-preview button:hover{filter:brightness(.94)}.ds-preview button:focus-visible{outline:2px solid var(--ds-accent);outline-offset:2px}.ds-preview button:active{opacity:.78}"
     },
     {
       "name": "彩铅 · 账户分流",
@@ -2259,11 +3224,27 @@
       "description": "示例总额十万元，账户与现金、持仓按金额守恒。",
       "html": "<div class=\"ds-preview\" lang=\"zh-CN\"><button class=\"ds-tree\" aria-label=\"查看完整资产桑基图\"><svg viewBox=\"0 0 360 228\" role=\"img\" aria-label=\"总资产十万，银行存款六万，证券账户四万\"><path class=\"ds-link\" style=\"color:var(--ds-branch-1)\" d=\"M82 40C110 40 113 23 141 23v72C113 95 110 112 82 112Z\"/><path class=\"ds-link\" style=\"color:var(--ds-branch-2)\" d=\"M82 112C110 112 113 126 141 126v48C113 174 110 160 82 160Z\"/><path class=\"ds-link\" style=\"color:var(--ds-branch-1)\" d=\"M219 23C247 23 250 23 278 23v72C250 95 247 95 219 95Z\"/><path class=\"ds-link\" style=\"color:var(--ds-branch-2)\" d=\"M219 126C247 126 250 118 278 118v30C250 148 247 156 219 156Z\"/><path class=\"ds-link\" style=\"color:var(--ds-branch-4)\" d=\"M219 156C247 156 250 189 278 189v18C250 207 247 174 219 174Z\"/><g transform=\"translate(4 40)\"><path class=\"ds-frame\" d=\"M7 0Q36 1 72 0Q78 0 78 7L78 113Q78 120 71 120Q39 119 7 120Q0 120 0 113L0 7Q0 0 7 0Z\"/><text x=\"39\" y=\"57\">总资产</text><text x=\"39\" y=\"73\" class=\"ds-amount\">10.00万</text><path stroke=\"currentColor\" d=\"M23 76l32 -1\"/></g><g transform=\"translate(141 23)\"><path class=\"ds-frame\" d=\"M7 0Q36 1 72 0Q78 0 78 7L78 65Q78 72 71 72Q39 71 7 72Q0 72 0 65L0 7Q0 0 7 0Z\"/><text x=\"39\" y=\"33\">银行存款</text><text x=\"39\" y=\"49\" class=\"ds-amount\">6.00万</text><path stroke=\"currentColor\" d=\"M23 52l32 -1\"/></g><g transform=\"translate(141 126)\"><path class=\"ds-frame\" d=\"M7 0Q36 1 72 0Q78 0 78 7L78 41Q78 48 71 48Q39 47 7 48Q0 48 0 41L0 7Q0 0 7 0Z\"/><text x=\"39\" y=\"21\">证券账户</text><text x=\"39\" y=\"37\" class=\"ds-amount\">4.00万</text><path stroke=\"currentColor\" d=\"M23 40l32 -1\"/></g><g transform=\"translate(278 23)\"><path class=\"ds-frame\" d=\"M7 0Q36 1 72 0Q78 0 78 7L78 65Q78 72 71 72Q39 71 7 72Q0 72 0 65L0 7Q0 0 7 0Z\"/><text x=\"39\" y=\"33\">可用现金</text><text x=\"39\" y=\"49\" class=\"ds-amount\">6.00万</text><path stroke=\"currentColor\" d=\"M23 52l32 -1\"/></g><g transform=\"translate(278 109)\"><path class=\"ds-frame\" d=\"M7 0Q36 1 72 0Q78 0 78 7L78 41Q78 48 71 48Q39 47 7 48Q0 48 0 41L0 7Q0 0 7 0Z\"/><text x=\"39\" y=\"21\">沪深300</text><text x=\"39\" y=\"37\" class=\"ds-amount\">2.50万</text><path stroke=\"currentColor\" d=\"M23 40l32 -1\"/></g><g transform=\"translate(278 174)\"><path class=\"ds-frame\" d=\"M7 0Q36 1 72 0Q78 0 78 7L78 41Q78 48 71 48Q39 47 7 48Q0 48 0 41L0 7Q0 0 7 0Z\"/><text x=\"39\" y=\"21\">可用现金</text><text x=\"39\" y=\"37\" class=\"ds-amount\">1.50万</text><path stroke=\"currentColor\" d=\"M23 40l32 -1\"/></g></svg></button><span class=\"ds-example\">示例 · 100,000.00 CNY</span></div>",
       "css": ".ds-preview{--ds-paper:#FCF9EF;--ds-surface:#FFFDF6;--ds-ink:#302E29;--ds-muted:#655E52;--ds-accent:#295E8B;--ds-branch-1:#498BC5;--ds-branch-2:#86AE68;--ds-branch-4:#CF853D;background:var(--ds-paper);color:var(--ds-ink);font:14px \"LXGW WenKai\",cursive;padding:16px;max-width:380px;font-variant-numeric:tabular-nums}@media(prefers-color-scheme:dark){.ds-preview{--ds-paper:#24231F;--ds-surface:#302E29;--ds-ink:#F4F0E5;--ds-muted:#C7C5B9;--ds-accent:#A4CBE6;--ds-branch-1:#96BCDD;--ds-branch-2:#B6CCA2;--ds-branch-4:#CAB2DC}}.ds-tree{width:100%;color:inherit;border:0;background:none;padding:0}.ds-tree svg{display:block;width:100%}.ds-frame{fill:var(--ds-surface);stroke:var(--ds-ink);stroke-width:1.35}.ds-tree text{font:12px \"LXGW WenKai\",cursive;text-anchor:middle;fill:var(--ds-ink)}.ds-tree .ds-amount{font:15px \"Patrick Hand\",cursive}.ds-link{fill:currentColor;fill-opacity:.29;stroke:currentColor;stroke-width:.85;stroke-opacity:.78}.ds-example{color:var(--ds-muted);font-size:12px}.ds-preview button{cursor:pointer}.ds-preview button:hover{filter:brightness(.94)}.ds-preview button:focus-visible{outline:2px solid var(--ds-accent);outline-offset:2px}.ds-preview button:active{opacity:.78}"
+    },
+    {
+      "name": "琥珀 · 资产版图",
+      "kind": "custom",
+      "refersTo": "amber-map-selected-row",
+      "description": "示例选择证券持仓，色块和精确金额行同步突出。",
+      "html": "<div class=\"ds-preview\" lang=\"zh-CN\"><div class=\"ds-head\">资产构成<small>示例 · CNY</small></div><div class=\"ds-map\"><button class=\"ds-tile ds-cash\" aria-pressed=\"false\" aria-label=\"现金余额 35,000.00 CNY，占 35.0%\"><span>现金余额</span><b>35.0%</b></button><button class=\"ds-tile ds-stocks\" aria-pressed=\"true\" aria-label=\"证券持仓 50,000.00 CNY，占 50.0%\"><span>证券持仓</span><b>50.0%</b></button><button class=\"ds-tile ds-coin\" aria-pressed=\"false\" aria-label=\"数字货币 15,000.00 CNY，占 15.0%\"><span>数字货币</span><b>15.0%</b></button></div><button class=\"ds-row\" aria-pressed=\"false\"><i style=\"background:var(--ds-cash)\"></i>现金余额<b>35,000.00</b><small>35.0%</small></button><button class=\"ds-row\" aria-pressed=\"true\"><i style=\"background:var(--ds-stocks)\"></i>证券持仓<b>50,000.00</b><small>50.0%</small></button><button class=\"ds-row\" aria-pressed=\"false\"><i style=\"background:var(--ds-coin)\"></i>数字货币<b>15,000.00</b><small>15.0%</small></button></div>",
+      "css": ".ds-preview{--ds-paper:#FFF9EE;--ds-ink:#332313;--ds-muted:#705B46;--ds-accent:#954600;--ds-pale:#FFE7BB;--ds-line:#EBDBC6;--ds-cash:#FFC65C;--ds-stocks:#144940;--ds-coin:#F5A486;--ds-dark:#35210F;--ds-light:#FFF9EE;--ds-coin-ink:#35210F;background:var(--ds-paper);color:var(--ds-ink);font:14px sans-serif;padding:16px;max-width:380px;font-variant-numeric:tabular-nums;container-type:inline-size}@media(prefers-color-scheme:dark){.ds-preview{--ds-paper:#261F18;--ds-ink:#FFF3DE;--ds-muted:#D7C1A8;--ds-accent:#FFC267;--ds-pale:#543719;--ds-line:#544435;--ds-cash:#EFB64D;--ds-stocks:#16574F;--ds-coin:#963F2D;--ds-dark:#35210F;--ds-light:#FFF9EE;--ds-coin-ink:#FFF9EE}}.ds-head{display:flex;align-items:center;justify-content:space-between;font:700 17px sans-serif;margin:0 0 12px}.ds-head small{font:12px sans-serif;color:var(--ds-muted)}.ds-map{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:7fr 3fr;height:208px;margin-bottom:9px}.ds-tile{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;margin:1.7px;min-width:0;padding:11px 13px 10px;border:0;border-radius:9px;color:var(--ds-dark);font:14px sans-serif}.ds-cash{background:color-mix(in srgb,var(--ds-cash),var(--ds-paper) 12%)}.ds-stocks{grid-column:1;grid-row:1/3;color:var(--ds-light);background:var(--ds-stocks);outline:1.6px solid var(--ds-light);outline-offset:-4px}.ds-coin{background:color-mix(in srgb,var(--ds-coin),var(--ds-paper) 12%);color:var(--ds-coin-ink);border-radius:6px;flex-direction:row;align-items:center}.ds-tile b{font:800 min(32px,10cqi) Manrope,sans-serif}.ds-coin b{font-size:min(23px,6cqi)}.ds-row{width:100%;display:flex;align-items:center;gap:8px;border:0;background:transparent;min-height:52px;padding:4px 8px;font:700 14px sans-serif;color:var(--ds-ink);border-radius:7px}.ds-row[aria-pressed=true]{background:var(--ds-pale)}.ds-row i{width:13px;height:13px;border-radius:3px}.ds-row b{margin-left:auto;font:650 min(17px,5.5cqi) Manrope,sans-serif}.ds-row small{color:var(--ds-muted);font:650 14px Manrope,sans-serif;min-width:48px;text-align:right}@container(max-width:325px){.ds-coin{justify-content:center}.ds-coin span{display:none}.ds-row{gap:5px}}.ds-preview button{cursor:pointer}.ds-preview button:hover{filter:brightness(.94)}.ds-preview button:focus-visible{outline:2px solid var(--ds-accent);outline-offset:2px}.ds-preview button:active{opacity:.78}"
+    },
+    {
+      "name": "潮汐 · 每日增减",
+      "kind": "custom",
+      "refersTo": "tide-chart",
+      "description": "示例首日缺少对照，第三天持平，选中日增加 480 元。",
+      "html": "<div class=\"ds-preview\" lang=\"zh-CN\"><div class=\"ds-head\">变化明细<small>示例 · 近 7 天</small></div><div class=\"ds-current\">12 月 19 日<b>+480.00</b><span>+0.48%</span></div><button class=\"ds-bars\" aria-label=\"示例，12 月 19 日增加 480.00 CNY，近 7 天上涨 3 天、下跌 2 天、持平 1 天，另有 1 天无可比记录\"><svg viewBox=\"0 0 352 180\" aria-hidden=\"true\"><rect x=\"310\" y=\"8\" width=\"32\" height=\"140\" rx=\"6\" fill=\"var(--ds-pale)\"/><path d=\"M0 20h352M0 136h352M0 78h352\" fill=\"none\" stroke=\"var(--ds-line)\" stroke-width=\".8\"/><path d=\"M0 78h352\" fill=\"none\" stroke=\"var(--ds-ink)\" stroke-opacity=\".3\" stroke-width=\".8\"/><circle cx=\"26\" cy=\"78\" r=\"2.6\" fill=\"none\" stroke=\"var(--ds-muted)\" stroke-width=\"1.2\"/><rect x=\"67\" y=\"20.00\" width=\"18\" height=\"58.00\" rx=\"6.3\" fill=\"var(--ds-green)\" opacity=\".82\"/><rect x=\"117\" y=\"76.65\" width=\"18\" height=\"2.7\" rx=\"1.2\" fill=\"var(--ds-muted)\"/><rect x=\"167\" y=\"78.00\" width=\"18\" height=\"40.15\" rx=\"6.3\" fill=\"var(--ds-red)\" opacity=\".82\"/><rect x=\"217\" y=\"51.23\" width=\"18\" height=\"26.77\" rx=\"6.3\" fill=\"var(--ds-green)\" opacity=\".82\"/><rect x=\"267\" y=\"78.00\" width=\"18\" height=\"20.08\" rx=\"6.3\" fill=\"var(--ds-red)\" opacity=\".82\"/><rect x=\"317\" y=\"24.46\" width=\"18\" height=\"53.54\" rx=\"6.3\" fill=\"var(--ds-green)\" opacity=\"1\"/><circle cx=\"326\" cy=\"143\" r=\"2.4\" fill=\"var(--ds-accent)\"/><g fill=\"var(--ds-muted)\" font-family=\"Manrope,sans-serif\" font-size=\"11\"><text x=\"0\" y=\"175\">12/13</text><text x=\"176\" y=\"175\" text-anchor=\"middle\">12/16</text><text x=\"352\" y=\"175\" text-anchor=\"end\">12/19</text></g></svg></button></div>",
+      "css": ".ds-preview{--ds-paper:#F4FBFC;--ds-ink:#0B3341;--ds-muted:#456674;--ds-accent:#006779;--ds-pale:#D0F2F5;--ds-line:#CDE3E7;--ds-green:#006B4A;--ds-red:#B52B35;background:var(--ds-paper);color:var(--ds-ink);font:14px sans-serif;padding:16px;max-width:380px;font-variant-numeric:tabular-nums;container-type:inline-size}@media(prefers-color-scheme:dark){.ds-preview{--ds-paper:#0A232C;--ds-ink:#E9FCFF;--ds-muted:#A2CBD2;--ds-accent:#76E6EC;--ds-pale:#154957;--ds-line:#27515C;--ds-green:#89E4BA;--ds-red:#FF999F}}.ds-head{display:flex;align-items:center;justify-content:space-between;font:700 17px sans-serif;margin:0 0 12px}.ds-head small{font:12px sans-serif;color:var(--ds-muted)}.ds-current{display:flex;justify-content:space-between;gap:6px;align-items:center;min-height:55px;font-weight:700}.ds-current b{margin-left:auto;color:var(--ds-green);font:650 min(21px,7cqi) Manrope,sans-serif}.ds-current span{color:var(--ds-green);font:650 14px Manrope,sans-serif;padding-left:6px}.ds-bars{display:block;width:100%;background:transparent;border:0;padding:0;border-radius:9px}.ds-bars svg{display:block;width:100%;height:auto}.ds-preview button{cursor:pointer}.ds-preview button:hover{filter:brightness(.94)}.ds-preview button:focus-visible{outline:2px solid var(--ds-accent);outline-offset:2px}.ds-preview button:active{opacity:.78}.ds-preview .ds-bars:focus-visible{outline:1.5px solid var(--ds-accent);outline-offset:-1px}"
     }
   ],
   "narrative": {
     "northStar": "All your assets, together.",
-    "overview": "同一本私人账本可以从五个角度阅读。清屿先看趋势，月相看配置，彩铅看各账户里的现金和持仓，朱印按日期查变化，蓝调先读持仓。每套风格从总览延续到日历、统计、持仓、账户详情、设置、表单和对话框。\n\n总额、账户和每日记录来自同一份数据。用户切换风格后，仍能按熟悉的顺序找到页面、核对数值和管理账户。五套风格共用带「示例」标识的独立只读账本，个人空账本保留添加账户和查看示例的入口。",
+    "overview": "同一本私人账本有七种读法。清屿看趋势，月相看账户占比，彩铅追踪各账户里的现金和持仓，朱印按日期查变化，蓝调先读持仓。琥珀用色块面积比较三类资产，潮汐用零线上下的柱子对照每天的增减。\n\n每套风格从总览延续到日历、统计、持仓、账户详情、设置、表单和对话框。切换风格后，用户仍能按熟悉的顺序找到页面、核对数值和管理账户。七套风格共用带「示例」标识的独立只读账本，个人空账本保留添加账户和查看示例的入口。",
     "keyCharacteristics": [
       "总览各有阅读顺序，账户管理、记收入和资金划转始终可达。",
       "主题同时控制文字、配色、线条、图表、导航、表单与窗口。",
@@ -2291,11 +3272,12 @@
       "Do 在同一风格的所有页面、图表、对话框与编辑面板复用对应的明暗配色、字体和边框。",
       "Do 保留币种、分组逗号与两位小数，按资产类别保留必要的报价精度。",
       "Do 为操作提供中文无障碍描述，并同步处理金额隐私和图形可见性。",
-      "Do 用同一份隔离示例核对五套主题，再检查窄屏、大字号、宽屏与夜间显示。"
+      "Do 用同一份隔离示例核对七套主题，再检查窄屏、大字号、横屏、宽屏与夜间显示。"
     ],
     "donts": [
       "Don't 将蓝色墨水与蓝调混用，或在切换主题时覆盖导航、用笔、涨跌配色与币种偏好。",
-      "Don't 通过增宽小额色带、改变弧段角度或随机抖动数据端点美化比例。",
+      "Don't 通过增宽小额色带、放大微小区块、改变弧段角度或随机抖动数据端点美化比例。",
+      "Don't 将缺少相邻记录的日期画成持平，或把多日差额算作单日增减。",
       "Don't 把标签框高度当作金额比例，或把当前构成称为历史现金流。",
       "Don't 将示例、网页预览或模拟器截图写成真机验证结论。"
     ]

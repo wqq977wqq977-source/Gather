@@ -76,6 +76,28 @@ final class ThemeSwatch extends View {
                     bar(c,x,y,8,8,i==9 ? style.accent : i%3==0 ? style.pale : style.line);
                 }
                 break;
+            case AMBER:
+                bar(c,8,7,42,5,style.ink);
+                bar(c,8,18,43,29,style.mapFill(1));
+                bar(c,53,18,35,19,style.mapFill(0));
+                bar(c,53,39,35,8,style.mapFill(2));
+                bar(c,13,38,16,3,style.mapInk(1));
+                bar(c,57,29,14,3,style.mapInk(0));
+                for(int i=0;i<3;i++){
+                    bar(c,8+28*i,52,4,4,style.mapFill(i));
+                    bar(c,15+28*i,53,15,2,style.muted);
+                }
+                break;
+            case TIDE:
+                bar(c,-2,-4,100,26,style.masthead());
+                bar(c,9,7,37,5,style.onMasthead());bar(c,9,15,19,2,style.accent);
+                bar(c,8,40,80,1,style.line);
+                int[] heights={-6,8,13,5,-10,-5,9,6,-12,5,10,7,-4,12};
+                for(int i=0;i<heights.length;i++){
+                    int value=heights[i];
+                    bar(c,8+5.8f*i,value>0?39-value:42,4,Math.abs(value),value>0?style.green:style.red);
+                }
+                break;
             case BLUE:
                 bar(c,-2,-4,100,30,style.masthead()); bar(c,9,10,38,6,style.onMasthead());
                 for(int i=0;i<3;i++) {
