@@ -105,6 +105,7 @@ public class MainActivity extends Activity {
         app=(WealthApp)getApplication();store=app.store;tab=navOrder()[0];
         hidden=getPreferences(0).getBoolean("hide",false);
         calendarPercent=getPreferences(0).getBoolean("calendarPercent",false);
+        amberMode=PortfolioMap.Mode.from(getSharedPreferences("appearance",0).getString("amberMode",null));
         if(saved!=null){ArrayList<String> path=saved.getStringArrayList("sankeyPath");if(path!=null)sankeyPath=path;tab=saved.getInt("tab",navOrder()[0]);settingsPage=saved.getBoolean("settingsPage",false);navigationSettingsPage=saved.getBoolean("navigationSettingsPage",false);if(tab==2)tab=0;detailId=saved.getString("detail");sankeyPage=saved.getBoolean("sankeyPage",false);sankeyAccountKey=saved.getString("sankeyAccountKey");sankeyCategory=saved.getInt("sankeyCategory",-1);statisticsDays=saved.getInt("statisticsDays",30);calendarMonth=YearMonth.parse(saved.getString("calendarMonth",calendarMonth.toString()));calendarSelected=saved.getString("calendarSelected");calendarPercent=saved.getBoolean("calendarPercent",false);choosingBackup=saved.getBoolean("choosingBackup",false);}
         if(saved!=null) {
             followToday=saved.getBoolean("followToday",true);
@@ -112,7 +113,7 @@ public class MainActivity extends Activity {
             overviewDays=saved.getInt("overviewDays",30);
             distributionMode=saved.getInt("distributionMode",0);
             moonAccount=saved.getString("moonAccount");
-            amberFocus=saved.getInt("amberFocus",-1);
+            amberFocus=saved.getString("amberSelection");
             tideDays=saved.getInt("tideDays",14);
             tideDate=saved.getString("tideDate");
         }
@@ -134,7 +135,7 @@ public class MainActivity extends Activity {
         handler.postDelayed(ticker,60000);
     }
     @Override protected void onPause(){super.onPause();app.listeners.remove(onUpdate);app.backup.listen(null);if(backupConfirmation!=null){backupConfirmation.dismiss();backupConfirmation=null;}if(backupProgress!=null){backupProgress.dismiss();backupProgress=null;}handler.removeCallbacks(ticker);}
-    @Override protected void onSaveInstanceState(Bundle out){out.putBoolean("appearancePage",appearancePage);out.putInt("overviewDays",overviewDays);out.putInt("distributionMode",distributionMode);out.putString("moonAccount",moonAccount);out.putInt("amberFocus",amberFocus);out.putInt("tideDays",tideDays);out.putString("tideDate",tideDate);out.putBoolean("settingsPage",settingsPage);out.putBoolean("navigationSettingsPage",navigationSettingsPage);out.putBoolean("choosingBackup",choosingBackup);out.putStringArrayList("sankeyPath",sankeyPath);out.putBoolean("sankeyPage",sankeyPage);out.putString("sankeyAccountKey",sankeyAccountKey);out.putInt("sankeyCategory",sankeyCategory);out.putInt("statisticsDays",statisticsDays);out.putString("calendarMonth",calendarMonth.toString());out.putString("calendarSelected",calendarSelected);out.putBoolean("followToday",followToday);out.putBoolean("calendarPercent",calendarPercent);out.putBoolean("preview",preview);out.putInt("tab",tab);out.putString("detail",detailId);super.onSaveInstanceState(out);}
+    @Override protected void onSaveInstanceState(Bundle out){out.putBoolean("appearancePage",appearancePage);out.putInt("overviewDays",overviewDays);out.putInt("distributionMode",distributionMode);out.putString("moonAccount",moonAccount);out.putString("amberSelection",amberFocus);out.putInt("tideDays",tideDays);out.putString("tideDate",tideDate);out.putBoolean("settingsPage",settingsPage);out.putBoolean("navigationSettingsPage",navigationSettingsPage);out.putBoolean("choosingBackup",choosingBackup);out.putStringArrayList("sankeyPath",sankeyPath);out.putBoolean("sankeyPage",sankeyPage);out.putString("sankeyAccountKey",sankeyAccountKey);out.putInt("sankeyCategory",sankeyCategory);out.putInt("statisticsDays",statisticsDays);out.putString("calendarMonth",calendarMonth.toString());out.putString("calendarSelected",calendarSelected);out.putBoolean("followToday",followToday);out.putBoolean("calendarPercent",calendarPercent);out.putBoolean("preview",preview);out.putInt("tab",tab);out.putString("detail",detailId);super.onSaveInstanceState(out);}
     @Override public void onBackPressed(){if(settingsPage){leaveSettings();}else if(detailId!=null){detailId=null;render();}else if(sankeyPage){if(!sankeyPath.isEmpty())sankeyPath.remove(sankeyPath.size()-1);else sankeyPage=false;sankeyAccountKey=null;render();}else if(tab!=navOrder()[0]){tab=navOrder()[0];render();}else if(preview)exitPreview();else super.onBackPressed();}
     @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused)applySystemBars(getWindow());}
     private void applySystemBars(Window window){
@@ -403,56 +404,172 @@ public class MainActivity extends Activity {
     }
 
     private void amberOverview(){
-        frontSection("资产构成","查看分布",()->{distributionMode=0;showDistributionAtSelection();});
+        frontSection("资产构成","查看分布",()->{
+            distributionMode=amberMode==PortfolioMap.Mode.ACCOUNT?1:amberMode==PortfolioMap.Mode.HOLDING?2:0;
+            showDistributionAtSelection();
+        });
         if(hidden){
             privacyRow();
             return;
         }
-        AssetSankey allocation=AssetSankey.build(store.accounts,store.holdings);
-        long[] values={store.totalCash(),allocation.categoryValue(1),allocation.categoryValue(4)};
-        long total=store.totalAssets();
-        if(total<=0){
+        if(store.totalAssets()<=0){
+            amberFocus=null;
             body.addView(text("有余额或持仓后，这里会显示资产构成。",14,muted,false));
             return;
         }
-        PortfolioMapView map=new PortfolioMapView(this,sketch,values,money);
-        body.addView(map,new LinearLayout.LayoutParams(-1,dp(shortLandscape()?157:wide?242:208)));
-        space(body,9);
-        LinearLayout[] rows=new LinearLayout[values.length];
-        Consumer<Integer> focus=category->{
-            map.select(category);
-            amberFocus=map.selected();
-            for(int i=0;i<rows.length;i++){
-                if(rows[i]==null)continue;
-                boolean active=amberFocus==i;
-                rows[i].setSelected(active);
-                rows[i].setBackground(active?shape(pale,7):selectable());
-            }
-        };
-        for(int i=0;i<values.length;i++){
-            if(values[i]<=0)continue;
-            final int index=i;
-            LinearLayout item=rows[i]=row();
-            item.setGravity(Gravity.CENTER_VERTICAL);
-            item.setPadding(dp(8),dp(4),dp(8),dp(4));item.setMinimumHeight(dp(52));
-            View key=new View(this);key.setBackground(shape(sketch.mapFill(i),3));
-            item.addView(key,new LinearLayout.LayoutParams(dp(13),dp(13)));
-            TextView name=text(PortfolioMapView.LABELS[i],14,ink,true);
-            name.setPadding(dp(9),0,dp(5),0);
-            item.addView(name);
-            TextView value=number(amount(values[i]),17,ink);
-            fit(value,10,17);value.setGravity(Gravity.END);
-            item.addView(value,weight());
-            String share=AssetTree.share(values[i],total);
-            TextView part=number(share,14,muted);fit(part,10,14);part.setGravity(Gravity.END);part.setPadding(dp(6),0,0,0);
-            item.addView(part,new LinearLayout.LayoutParams(dp(67),-2));
-            item.setContentDescription(PortfolioMapView.LABELS[i]+"，"+amount(values[i])+"，占 "+share);
-            item.setOnClickListener(v->focus.accept(amberFocus==index?-1:index));
-            item.setFocusable(true);
-            body.addView(item);
+        LinearLayout modes=row(), panel=column();
+        modes.setBackground(shape(sketch.chartSurface,7));
+        for(PortfolioMap.Mode mode:PortfolioMap.Mode.values()){
+            TextView choice=text(mode.label,14,muted,true);
+            choice.setGravity(Gravity.CENTER);
+            choice.setMinimumHeight(dp(48));
+            choice.setFocusable(true);
+            choice.setContentDescription("资产版图，"+mode.label);
+            styleChoice(choice,mode==amberMode,3);
+            choice.setOnClickListener(v->{
+                if(amberMode==mode)return;
+                amberMode=mode;
+                amberFocus=null;
+                getSharedPreferences("appearance",0).edit().putString("amberMode",mode.name()).apply();
+                for(int i=0;i<modes.getChildCount();i++){
+                    TextView item=(TextView)modes.getChildAt(i);
+                    styleChoice(item,item==choice,3);
+                }
+                // Replace just the map and its legend. The header, scroll view and accounts stay attached.
+                panel.removeAllViews();
+                amberMap(panel);
+            });
+            modes.addView(choice,weight());
         }
-        map.setListener(index->focus.accept(index));
-        focus.accept(amberFocus);
+        body.addView(modes);
+        space(body,10);
+        body.addView(panel);
+        amberMap(panel);
+    }
+
+    private void amberMap(LinearLayout panel){
+        PortfolioMap data=PortfolioMap.build(amberMode,store.accounts,store.holdings);
+        PortfolioMapView map=new PortfolioMapView(this,sketch,data,money);
+        int height=wide?242:208;
+        if(shortLandscape()){
+            // Leave room above the gesture inset for the complete map and its mode control.
+            height=Math.max(104,Math.min(157,getResources().getConfiguration().screenHeightDp-288));
+        }
+        panel.addView(map,new LinearLayout.LayoutParams(-1,dp(height)));
+        space(panel,9);
+        panel.addView(new AmberLegend(data,map));
+    }
+
+    /** All positions remain on the map. Bound the number of Android rows for large portfolios. */
+    private final class AmberLegend extends LinearLayout {
+        private static final int PAGE_SIZE=6;
+        private final PortfolioMap data;
+        private final PortfolioMapView map;
+        private final LinearLayout rows=column();
+        private final TextView previous,next,counter;
+        private int page=-1;
+
+        AmberLegend(PortfolioMap data,PortfolioMapView map){
+            super(MainActivity.this);
+            this.data=data;
+            this.map=map;
+            setOrientation(VERTICAL);
+            if(data.parts.size()>PAGE_SIZE){
+                LinearLayout controls=row();
+                controls.setGravity(Gravity.CENTER_VERTICAL);
+                previous=textAction("上一页",()->turnPage(page-1));
+                next=textAction("下一页",()->turnPage(page+1));
+                counter=text("",13,muted,false);
+                counter.setGravity(Gravity.CENTER);
+                controls.addView(previous);
+                controls.addView(counter,weight());
+                controls.addView(next);
+                addView(controls);
+            }else previous=next=counter=null;
+            addView(rows);
+            map.setListener(this::focus);
+            focus(data.indexOf(amberFocus));
+        }
+
+        private void turnPage(int target){
+            if(target<0||target*PAGE_SIZE>=data.parts.size())return;
+            showPage(target);
+            focus(-1);
+        }
+
+        private void showPage(int target){
+            page=target;
+            int start=page*PAGE_SIZE, end=Math.min(start+PAGE_SIZE,data.parts.size());
+            rows.removeAllViews();
+            for(int i=start;i<end;i++)rows.addView(entry(i));
+            if(counter!=null){
+                counter.setText((page+1)+" / "+((data.parts.size()+PAGE_SIZE-1)/PAGE_SIZE));
+                previous.setEnabled(page>0);
+                next.setEnabled(end<data.parts.size());
+                previous.setAlpha(previous.isEnabled()?1f:.4f);
+                next.setAlpha(next.isEnabled()?1f:.4f);
+            }
+        }
+
+        private void focus(int index){
+            map.select(index);
+            amberFocus=index<0?null:data.parts.get(index).key;
+            int target=index<0?Math.max(page,0):index/PAGE_SIZE;
+            if(target!=page)showPage(target);
+            for(int i=0;i<rows.getChildCount();i++){
+                View item=rows.getChildAt(i);
+                boolean active=index==page*PAGE_SIZE+i;
+                item.setSelected(active);
+                item.setBackground(active?shape(pale,7):selectable());
+            }
+        }
+
+        private View entry(int index){
+            PortfolioMap.Part part=data.parts.get(index);
+            LinearLayout item=row();
+            item.setGravity(Gravity.CENTER_VERTICAL);
+            item.setPadding(dp(8),dp(4),dp(8),dp(4));
+            item.setMinimumHeight(dp(52));
+            View key=new View(MainActivity.this);
+            key.setBackground(shape(map.fill(index),3));
+            item.addView(key,new LinearLayout.LayoutParams(dp(13),dp(13)));
+            LinearLayout labels=column();
+            labels.setPadding(dp(9),0,dp(5),0);
+            TextView name=text(part.label,14,ink,true);
+            name.setMaxLines(2);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            labels.addView(name);
+            if(!part.detail.isEmpty()){
+                TextView detail=text(part.detail,12,muted,false);
+                detail.setMaxLines(1);
+                detail.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                labels.addView(detail);
+            }
+            String amount=amount(part.fen), share=map.share(index);
+            TextView value=number(amount,17,ink);
+            value.setGravity(Gravity.END);
+            fit(value,10,17);
+            TextView percent=number(share,14,muted);
+            percent.setGravity(Gravity.END);
+            fit(percent,10,14);
+            if(needsRoom()||amount.length()>14){
+                LinearLayout figures=column();
+                figures.addView(value);
+                space(figures,2);
+                figures.addView(percent);
+                item.addView(labels,weight());
+                item.addView(figures,new LinearLayout.LayoutParams(0,-2,1.22f));
+            }else{
+                item.addView(labels,weight());
+                item.addView(value,new LinearLayout.LayoutParams(0,-2,1.1f));
+                percent.setPadding(dp(6),0,0,0);
+                item.addView(percent,new LinearLayout.LayoutParams(dp(67),-2));
+            }
+            item.setContentDescription(part.description()+"，"+amount+"，占 "+share);
+            item.setOnClickListener(v->focus(map.selected()==index?-1:index));
+            item.setFocusable(true);
+            return item;
+        }
     }
 
     private void privacyRow(){
@@ -1527,7 +1644,9 @@ public class MainActivity extends Activity {
     private boolean settingsPage, navigationSettingsPage, appearancePage;
     private int overviewDays=30;
     private String moonAccount;
-    private int amberFocus=-1, tideDays=14;
+    private PortfolioMap.Mode amberMode;
+    private String amberFocus;
+    private int tideDays=14;
     private String tideDate;
     private void settings(){settingsPage=true;navigationSettingsPage=appearancePage=false;render();}
     private void leaveSettings(){

@@ -16,6 +16,7 @@ import android.widget.TextView;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.lang.reflect.Field;
+import java.util.Collections;
 import java.util.Locale;
 
 /** Drive actual theme controls with synthetic data. No production package access. */
@@ -55,7 +56,7 @@ public final class ThemeInstrumentation extends Instrumentation {
     private void test() throws Exception {
         check(getTargetContext().getPackageName().endsWith(".selftest.themesqa"),"isolated package");
         prefs=getTargetContext().getSharedPreferences("appearance",0);
-        prefs.edit().putInt("sketch",1).putString("navIcon_0","star").putString("navOrder","0,4,3,1").commit();
+        prefs.edit().putInt("sketch",1).putString("navIcon_0","star").putString("navOrder","0,4,3,1").remove("amberMode").commit();
         launch();
         check(theme().pencil && theme().blueInk,"legacy blue ink");
         check(SketchStyle.Look.fromKey(53)==SketchStyle.Look.PENCIL,"unknown key falls back");
@@ -135,6 +136,7 @@ public final class ThemeInstrumentation extends Instrumentation {
                     check((Integer)field("distributionMode")==0,"opens categories");
                     page("总览");
                     check(widget(root,PortfolioMapView.class).selected()==1,"selection restored");
+                    checkMapModes(sample);
                     break;
                 case TIDE:
                     DailyBarsView bars=widget(root,DailyBarsView.class);
@@ -219,7 +221,11 @@ public final class ThemeInstrumentation extends Instrumentation {
                 check(number!=null&&number.getCurrentTextColor()==(chart.day().delta()>0?theme().red:theme().green),"red gains color");
                 shot("tide-usd-red");
             }
-            if(look==SketchStyle.Look.AMBER)shot("amber-usd");
+            if(look==SketchStyle.Look.AMBER){
+                check(find("按账户").isSelected(),"account mode survives changing themes and currency");
+                check(findPrefix("中信证券，"+dollars.amount(65420036)+"，占 50.9%")!=null,"USD labels use unchanged share");
+                shot("amber-usd");
+            }
             page("持仓");openPicker();
         }
         ui(()->prefs.edit().putBoolean("usd",false).remove("fxRate").putBoolean("redGains",false).apply());
@@ -231,6 +237,7 @@ public final class ThemeInstrumentation extends Instrumentation {
         check(find("添加第一个账户")!=null,"empty overview");
         ui(a::finish);launch();
         check(theme().look==SketchStyle.Look.MOON && !((Boolean)field("preview")),"cold activity preference");
+        check(field("amberMode")==PortfolioMap.Mode.ACCOUNT,"account choice survives restart");
         for(SketchStyle.Look look:SketchStyle.Look.values()){
             openPicker();click(look.name);click("看总览");
             shot(look.name().toLowerCase(Locale.ROOT)+"-empty");
@@ -238,6 +245,135 @@ public final class ThemeInstrumentation extends Instrumentation {
             check((Boolean)field("editing"),"form opens "+look.name);
             shot(look.name().toLowerCase(Locale.ROOT)+"-form");back();
             check(!(Boolean)field("editing") && real.accounts.isEmpty(),"dismiss unmodified");
+        }
+    }
+
+    private void checkMapModes(WealthStore sample)throws Exception {
+        View header=findPrefix("总资产 1,286,408"), account=find("招商银行，482,200.00，查看账户");
+        check(find("合并").isSelected(),"merged by default");
+        int scroll=viewport.getScrollY();
+        for(PortfolioMap.Mode mode:PortfolioMap.Mode.values()){
+            TextView label=(TextView)find(mode.label);
+            check(label!=null && label.getLineCount()==1 && label.getLayout().getEllipsisCount(0)==0,
+                    "mode fits "+mode);
+            click(mode.label);
+            check(label.isSelected() && field("amberMode")==mode,"mode "+mode);
+            PortfolioMapView map=widget(root,PortfolioMapView.class);
+            click(mode.label);
+            check(widget(root,PortfolioMapView.class)==map && viewport.getScrollY()==scroll,
+                    "stable current mode");
+            android.graphics.Rect visible=new android.graphics.Rect();
+            check(map.getGlobalVisibleRect(visible) && visible.width()==map.getWidth() &&
+                    visible.height()==map.getHeight(),"entire map visible above navigation "+mode);
+            check(findPrefix("总资产 1,286,408")==header && find("招商银行，482,200.00，查看账户")==account,
+                    "no whole-page refresh");
+            verifyTiles(sample,map,mode);
+            if(mode!=PortfolioMap.Mode.MERGED){
+                check(map.selected()==-1,"does not reuse position as identity");
+                shot("amber-map-"+mode.name().toLowerCase(Locale.ROOT));
+            }
+            switch(mode){
+                case ACCOUNT:
+                    View broker=findPrefix("中信证券，654,200.36，占 50.9%");
+                    clickView(broker);
+                    check(broker.isSelected() && map.selected()==0,"broker includes available balance");
+                    break;
+                case HOLDING:
+                    check(findPrefix("沪深300 ETF，406,900.00，占 31.6%")!=null &&
+                            findPrefix("创业板 ETF，187,200.00，占 14.6%")!=null,"separate securities");
+                    break;
+                case DETAIL:
+                    check(findPrefix("中信证券 · 可用现金，60,100.36，占 4.7%")!=null &&
+                            findPrefix("沪深300 ETF · 中信证券，406,900.00")!=null,"cash and holdings by account");
+                    break;
+                default:break;
+            }
+        }
+        // Temporarily replace the isolated in-memory sample, keeping its total and every snapshot intact.
+        java.util.List<WealthStore.Account> accounts=new java.util.ArrayList<>(sample.accounts);
+        java.util.List<WealthStore.Holding> holdings=sample.holdings;
+        WealthStore.Account savings=new WealthStore.Account();
+        savings.name="储蓄账户";savings.id="savings";savings.cashFen=15000800;
+        ui(()->{
+            sample.accounts.set(2,savings);
+            sample.holdings=new java.util.ArrayList<>(holdings.subList(0,2));
+        });
+        page("日历");page("总览");
+        click("按账户");
+        check(findPrefix("储蓄账户，150,008.00")!=null && findPrefix("招商银行，482,200.00，占")!=null &&
+                findPrefix("中信证券，654,200.36，占")!=null,"two cash accounts and one broker");
+        check(widget(root,PortfolioMapView.class).getContentDescription().toString().contains("3 项"),"three blocks");
+        shot("amber-three-accounts");
+        click("合并");
+        check(findPrefix("现金余额，692,308.36")!=null && findPrefix("证券持仓，594,100.00")!=null,
+                "merge both balances and free cash");
+        check(widget(root,PortfolioMapView.class).getContentDescription().toString().contains("2 项"),"merged into two blocks");
+        shot("amber-two-groups");
+        click("按持仓");
+        shot("amber-three-positions");
+        click("明细");
+        shot("amber-three-detail");
+        // More assets than the legend's first page, including a long name and a one-fen balance.
+        ui(()->{
+            long remaining=savings.cashFen;
+            for(int i=1;i<=9;i++){
+                WealthStore.Account other=new WealthStore.Account();
+                other.id="extra"+i;
+                other.name=i==1?"教育储蓄与长期存款专用备用账户":"储蓄"+i;
+                other.cashFen=i==9?1:2000000-i*100000;
+                remaining-=other.cashFen;
+                sample.accounts.add(other);
+            }
+            savings.cashFen=remaining;
+        });
+        click("按账户");
+        PortfolioMap many=PortfolioMap.build(PortfolioMap.Mode.ACCOUNT,sample.accounts,sample.holdings);
+        PortfolioMapView grid=widget(root,PortfolioMapView.class);
+        check(many.parts.size()==12 && grid.getContentDescription().toString().contains("12 项"),"no aggregation cap");
+        shot("amber-many");
+        click("下一页");
+        View tiny=findPrefix("储蓄9，0.01，占 <0.1%");
+        clickView(tiny);
+        check(grid.selected()==11 && tiny.isSelected(),"tiny segment selectable via row");
+        click("上一页");
+        check(grid.selected()==-1 && !find("上一页").isEnabled(),"paging clears selection");
+        ui(()->{for(int i=0;i<7;i++)grid.performClick();});
+        check(find("2 / 2")!=null && grid.selected()==6,"selection follows legend page");
+        click("合并");
+        check(find("下一页")==null && findPrefix("现金余额，692,308.36")!=null,"merge preserves paginated amounts");
+        ui(()->{
+            sample.accounts.clear();sample.accounts.addAll(accounts);
+            sample.holdings=holdings;
+        });
+        page("日历");page("总览");
+        click("按账户");
+        check("ACCOUNT".equals(prefs.getString("amberMode","")),"persist grouping");
+        click("查看分布");
+        check((Integer)field("distributionMode")==1,"account shortcut");
+        page("总览");
+        check(find("按账户").isSelected(),"return to saved grouping");
+    }
+
+    private void verifyTiles(WealthStore sample,PortfolioMapView map,PortfolioMap.Mode mode)throws Exception {
+        Field boxes=PortfolioMapView.class.getDeclaredField("tiles");
+        boxes.setAccessible(true);
+        android.graphics.RectF[] tiles=(android.graphics.RectF[])boxes.get(map);
+        PortfolioMap data=PortfolioMap.build(mode,sample.accounts,sample.holdings);
+        check(tiles.length==data.parts.size() && data.total==sample.totalAssets(),"map accounts for every fen");
+        for(int i=0;i<tiles.length;i++){
+            android.graphics.RectF tile=tiles[i];
+            check(!tile.isEmpty() && tile.left>=0 && tile.top>=0 && tile.right<=map.getWidth() &&
+                    tile.bottom<=map.getHeight(),"tile fits "+i);
+            double area=tile.width()*tile.height()/(map.getWidth()*map.getHeight());
+            check(Math.abs(area-(double)data.parts.get(i).fen/data.total)<.00001,"proportional area "+i);
+            for(int j=0;j<i;j++)check(!android.graphics.RectF.intersects(tile,tiles[j]),"disjoint "+i+" "+j);
+            float x=tile.centerX()/map.getWidth(),y=tile.centerY()/map.getHeight();
+            if(map.selected()==i)tapOrDrag(map,x,x,y);
+            tapOrDrag(map,x,x,y);
+            check(map.selected()==i && findPrefix(data.parts.get(i).description()+"，"+
+                    ((DisplayMoney)field("money")).amount(data.parts.get(i).fen)+"，占").isSelected(),"linked legend "+i);
+            tapOrDrag(map,x,x,y);
+            check(map.selected()==-1,"deselect "+i);
         }
     }
 
@@ -269,9 +405,13 @@ public final class ThemeInstrumentation extends Instrumentation {
             check(sparse.day().comparable()&&sparse.getContentDescription().toString().contains("0.00 USD"),"flat USD update");
             sparse.performClick();
             check("无记录".equals(DailyBarsView.state(sparse.day())),"absent day");
-            PortfolioMapView single=new PortfolioMapView(a,theme(),new long[]{0,70000,0},usd);
+            WealthStore.Account only=new WealthStore.Account();
+            only.id="one";only.kind="securities";only.cashFen=70000;
+            PortfolioMap singlePart=PortfolioMap.build(PortfolioMap.Mode.ACCOUNT,
+                    Collections.singletonList(only),Collections.emptyList());
+            PortfolioMapView single=new PortfolioMapView(a,theme(),singlePart,usd);
             single.performClick();
-            check(single.selected()==1&&single.getContentDescription().toString().contains("100.00 USD"),"one category in USD");
+            check(single.selected()==0&&single.getContentDescription().toString().contains("100.00 USD"),"one category in USD");
             single.performClick();check(single.selected()==-1,"single category deselects");
         });
     }

@@ -169,6 +169,17 @@ public final class SketchStyle {
         if (index == 1) return night ? 0xff16574f : 0xff144940;
         return night ? 0xff963f2d : 0xfff5a486;
     }
+    // Keep the same family as the merged tile, with distinct shades for siblings.
+    int mapFill(int kind,int sibling) {
+        int base=mapFill(kind);
+        int variant=sibling%5;
+        if (variant==0) return base;
+        boolean darkTile=kind==PortfolioMap.SECURITY || (kind==PortfolioMap.CRYPTO && night);
+        if (darkTile) return variant%2==1 ? mix(base,Color.BLACK,variant==1?.37f:.18f)
+                : mix(base,Color.WHITE,variant==2?.13f:.065f);
+        return variant%2==1 ? mix(base,Color.WHITE,variant==1?.49f:.25f)
+                : mix(base,Color.BLACK,variant==2?.17f:.085f);
+    }
     int mapInk(int index) {
         return index == 1 || (index == 2 && night) ? 0xfffff9ee : 0xff35210f;
     }

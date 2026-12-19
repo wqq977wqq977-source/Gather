@@ -5,6 +5,8 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.os.Bundle;
+import android.text.TextPaint;
+import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -14,17 +16,16 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import java.util.ArrayList;
 import java.util.List;
 
-/** A three-way treemap. Rectangles use the original fen, even when USD is shown. */
+/** A weighted treemap. Rectangles use the original fen, even when USD is shown. */
 final class PortfolioMapView extends View {
-    static final String[] LABELS = {"现金余额", "证券持仓", "数字货币"};
-    private final long[] values;
-    private final long total;
+    private final PortfolioMap data;
     private final List<Integer> order = new ArrayList<>();
-    private final RectF[] tiles = {new RectF(), new RectF(), new RectF()};
-    private final String[] shares = new String[3];
-    private final String[] descriptions = new String[3];
+    private final RectF[] tiles;
+    private final String[] shares;
+    private final int[] fills;
+    private final DisplayMoney money;
     private final SketchStyle style;
-    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final TextPaint paint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final float density;
     private int selected = -1;
     private int pressedTile = -1;
@@ -32,21 +33,27 @@ final class PortfolioMapView extends View {
     private boolean touchClick;
     private WealthCharts.SelectionListener listener;
 
-    PortfolioMapView(Context context, SketchStyle style, long[] amounts, DisplayMoney money) {
+    PortfolioMapView(Context context, SketchStyle style, PortfolioMap data, DisplayMoney money) {
         super(context);
         this.style = style;
+        this.data = data;
+        this.money = money;
         density = getResources().getDisplayMetrics().density;
-        values = amounts.clone();
-        total = Math.addExact(values[0], Math.addExact(values[1], values[2]));
-        for(int i=0;i<values.length;i++){
-            if(values[i]<=0)continue;
+        int count=data.parts.size();
+        tiles=new RectF[count];
+        shares=new String[count];
+        fills=new int[count];
+        int[] occurrences=new int[3];
+        for(int i=0;i<count;i++){
+            PortfolioMap.Part part=data.parts.get(i);
             order.add(i);
-            shares[i] = AssetTree.share(values[i], total);
-            descriptions[i] = LABELS[i]+"，"+money.amount(values[i])+" "+money.code()+"，占 "+shares[i];
+            tiles[i]=new RectF();
+            shares[i]=AssetTree.share(part.fen,data.total);
+            fills[i]=style.mapFill(part.kind,occurrences[part.kind]++);
         }
-        order.sort((a,b)->Long.compare(values[b],values[a]));
-        setFocusable(total>0);
-        setClickable(total>0);
+        order.sort((a,b)->Long.compare(data.parts.get(b).fen,data.parts.get(a).fen));
+        setFocusable(count>0);
+        setClickable(count>0);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         select(-1);
     }
@@ -56,26 +63,49 @@ final class PortfolioMapView extends View {
         return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,value,getResources().getDisplayMetrics());
     }
     void setListener(WealthCharts.SelectionListener consumer){listener=consumer;}
+    int fill(int index){return fills[index];}
+    String share(int index){return shares[index];}
     int selected(){return selected;}
     void select(int index){
-        selected = order.contains(index) ? index : -1;
-        setContentDescription(selected<0 ? "资产版图，"+order.size()+" 类资产，点按逐项查看" : descriptions[selected]);
+        selected = index>=0&&index<tiles.length ? index : -1;
+        if(selected<0) setContentDescription("资产版图，"+data.mode.label+"，"+order.size()+" 项，点按逐项查看");
+        else {
+            PortfolioMap.Part part=data.parts.get(selected);
+            setContentDescription(part.description()+"，"+money.amount(part.fen)+" "+money.code()+"，占 "+shares[selected]);
+        }
         invalidate();
     }
 
     @Override protected void onSizeChanged(int w,int h,int oldW,int oldH){
-        for(RectF box:tiles)box.setEmpty();
-        if(order.isEmpty())return;
-        int a=order.get(0);
-        if(order.size()==1){tiles[a].set(0,0,w,h);return;}
-        int b=order.get(1);
-        float split=(float)((double)w*values[a]/total);
-        tiles[a].set(0,0,split,h);
-        if(order.size()==2){tiles[b].set(split,0,w,h);return;}
-        int c=order.get(2);
-        float pivot=(float)((double)h*values[b]/(values[b]+values[c]));
-        tiles[b].set(split,0,w,pivot);
-        tiles[c].set(split,pivot,w,h);
+        if(!order.isEmpty()) partition(0,order.size(),data.total,0,0,w,h);
+    }
+
+    // Bisect the longer edge near half the weight. Both sides share the exact same boundary.
+    private void partition(int from,int end,long sum,float left,float top,float right,float bottom){
+        if(end-from==1){tiles[order.get(from)].set(left,top,right,bottom);return;}
+        int cut=from+1;
+        long first=data.parts.get(order.get(from)).fen;
+        while(cut<end-1 && first<sum-first){
+            long candidate=first+data.parts.get(order.get(cut)).fen;
+            if(Math.abs(sum-2*candidate)>=sum-2*first)break;
+            first=candidate;
+            cut++;
+        }
+        double fraction=(double)first/sum;
+        float width=right-left, height=bottom-top;
+        boolean vertical=data.mode==PortfolioMap.Mode.MERGED ? from==0 : width>=height;
+        // In a nearly square pair a horizontal strip can fit a label where a sliver cannot.
+        if(data.mode!=PortfolioMap.Mode.MERGED && end-from==2 && vertical &&
+                width*(1-fraction)<dp(50) && height*(1-fraction)>=dp(28))vertical=false;
+        if(vertical){
+            float x=(float)(left+(right-left)*fraction);
+            partition(from,cut,first,left,top,x,bottom);
+            partition(cut,end,sum-first,x,top,right,bottom);
+        }else{
+            float y=(float)(top+(bottom-top)*fraction);
+            partition(from,cut,first,left,top,right,y);
+            partition(cut,end,sum-first,left,y,right,bottom);
+        }
     }
 
     @Override protected void onDraw(Canvas canvas){
@@ -89,7 +119,8 @@ final class PortfolioMapView extends View {
             canvas.translate(tile.left,tile.top);
             float w=tile.width(), h=tile.height();
             paint.setStyle(Paint.Style.FILL);
-            int fill=style.mapFill(i), ink=style.mapInk(i);
+            PortfolioMap.Part part=data.parts.get(i);
+            int fill=fills[i], ink=style.mapInk(part.kind);
             paint.setColor(selected<0||selected==i ? fill : SketchStyle.mix(fill,style.paper,.12f));
             canvas.drawRoundRect(gap,gap,w-gap,h-gap,r,r,paint);
             if(selected==i || (isFocused() && selected<0)){
@@ -99,9 +130,9 @@ final class PortfolioMapView extends View {
                 float pad=gap+dp(3);
                 if(w>2*pad && h>2*pad)canvas.drawRoundRect(pad,pad,w-pad,h-pad,r*.7f,r*.7f,paint);
             }
-            float left=gap+dp(13);
+            float left=gap+dp(w<dp(110)?7:13);
             float room=w-left*2;
-            if(room>=dp(30) && h>=dp(32)){
+            if(room>=dp(30) && h>=dp(28)){
                 paint.setStyle(Paint.Style.FILL);
                 paint.setColor(ink);
                 paint.setTextAlign(Paint.Align.LEFT);
@@ -109,36 +140,61 @@ final class PortfolioMapView extends View {
                 paint.setTextSize(sp(h>dp(133)?32:23));
                 paint.setTextSize(Math.min(paint.getTextSize(),Math.min(h*.35f,room*paint.getTextSize()/paint.measureText(shares[i]))));
                 float numberSize=paint.getTextSize(), numberHeight=paint.descent()-paint.ascent();
-                float baseline=h-gap-dp(10)-paint.descent();
+                float pad=gap+dp(h<dp(83)?6:10);
+                float baseline=h-pad-paint.descent();
                 paint.setTypeface(style.body);
                 paint.setTextSize(sp(14));
-                float titleSize=Math.min(paint.getTextSize(),room*paint.getTextSize()/paint.measureText(LABELS[i]));
+                float titleSize=Math.max(dp(11),Math.min(paint.getTextSize(),room*paint.getTextSize()/paint.measureText(part.label)));
                 paint.setTextSize(titleSize);
-                boolean hasTitle=titleSize>=dp(11) && h>=numberHeight+paint.descent()-paint.ascent()+dp(29);
+                String title=TextUtils.ellipsize(part.label,paint,room,TextUtils.TruncateAt.END).toString();
+                float titleHeight=paint.descent()-paint.ascent();
+                float available=h-2*pad-titleHeight-dp(4);
+                if(available<numberHeight && available*numberSize/numberHeight>=dp(13)){
+                    numberSize*=available/numberHeight;
+                    numberHeight=available;
+                    paint.setTypeface(style.headline);
+                    paint.setTextSize(numberSize);
+                    baseline=h-pad-paint.descent();
+                    paint.setTypeface(style.body);
+                    paint.setTextSize(titleSize);
+                }
+                boolean hasTitle=!title.isEmpty() && available>=numberHeight;
                 if(hasTitle){
-                    canvas.drawText(LABELS[i],left,gap+dp(11)-paint.ascent(),paint);
+                    float titleBottom=pad+titleHeight;
+                    canvas.drawText(title,left,pad-paint.ascent(),paint);
+                    if(!part.detail.isEmpty()){
+                        paint.setTextSize(Math.min(titleSize,sp(12)));
+                        if(titleBottom+dp(9)+paint.descent()-paint.ascent()<baseline-numberHeight){
+                            String sub=TextUtils.ellipsize(part.detail,paint,room,TextUtils.TruncateAt.END).toString();
+                            canvas.drawText(sub,left,titleBottom+dp(4)-paint.ascent(),paint);
+                        }
+                        paint.setTextSize(titleSize);
+                    }
                 } else {
                     baseline=h/2+numberSize*.35f;
-                    if(titleSize>=dp(10)&&h>paint.descent()-paint.ascent()+dp(10)){
-                        float titleWidth=paint.measureText(LABELS[i]);
+                    if(h>titleHeight+dp(8)){
+                        float titleWidth=paint.measureText(title);
                         paint.setTypeface(style.headline);paint.setTextSize(numberSize);
-                        if(room>=titleWidth+paint.measureText(shares[i])+dp(7)){
+                        float maxNumber=(room-titleWidth-dp(7))*numberSize/paint.measureText(shares[i]);
+                        if(maxNumber>=dp(11)){
+                            numberSize=Math.min(maxNumber,numberSize);
+                            baseline=h/2+numberSize*.35f;
                             paint.setTypeface(style.body);paint.setTextSize(titleSize);
-                            canvas.drawText(LABELS[i],left,h/2-(paint.ascent()+paint.descent())/2,paint);
+                            canvas.drawText(title,left,h/2-(paint.ascent()+paint.descent())/2,paint);
                             paint.setTextAlign(Paint.Align.RIGHT);left=w-left;
                         }
                     }
                 }
-                if(hasTitle&&room>paint.measureText(LABELS[i])+dp(29)&&h>dp(109)){
+                if(hasTitle&&room>paint.measureText(title)+dp(29)&&h>dp(109)){
                     // Three small category glyphs share the same stroke as the app bar.
                     float s=dp(10);
                     float x=w-gap-dp(25), y=gap+dp(21);
                     paint.setStyle(Paint.Style.STROKE);
                     paint.setStrokeWidth(dp(1.6f));
-                    if(i==0){
+                    if(part.kind==PortfolioMap.CASH){
                         canvas.drawRoundRect(x-s,y-s*.7f,x+s,y+s*.7f,dp(3),dp(3),paint);
                         canvas.drawCircle(x,y,s*.34f,paint);
-                    }else if(i==1){
+                    }else if(part.kind==PortfolioMap.SECURITY){
                         for(int j=0;j<3;j++)canvas.drawLine(x+(j-1)*s*.68f,y+s*.8f,x+(j-1)*s*.68f,y-s*(j==0?.1f:j==1?.9f:.55f),paint);
                     }else{
                         canvas.drawCircle(x,y,s*.85f,paint);

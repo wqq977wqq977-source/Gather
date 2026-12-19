@@ -10,8 +10,8 @@ android {
         applicationId 'com.qianwang.privatewealth'
         minSdk 26
         targetSdk 35
-        versionCode 24
-        versionName '0.9.10'
+        versionCode 25
+        versionName '0.9.11'
     }
 
     compileOptions {
@@ -53,13 +53,14 @@ android {
 // Standalone JVM checks use synthetic data and do not touch an Android ledger.
 def domainClasses = layout.buildDirectory.dir('domain-check/classes')
 def domainSources = [
-    'WealthStore.java', 'AssetSankey.java', 'AssetTree.java',
+    'WealthStore.java', 'AssetSankey.java', 'AssetTree.java', 'PortfolioMap.java',
     'DisplayMoney.java', 'DailyChangeText.java', 'QuoteClient.java', 'BackupCodec.java'
 ].collect { file("src/main/java/com/qianwang/privatewealth/${it}") }
 def domainTests = [
     rootProject.file('scripts/WealthDomainTests.java'),
     rootProject.file('tests/AssetsV6Test.java'),
     rootProject.file('tests/AssetSankeyTest.java'),
+    rootProject.file('tests/PortfolioMapTest.java'),
     rootProject.file('tests/QuoteBackupTest.java')
 ]
 tasks.register('compileDomainChecks', JavaCompile) {
@@ -74,6 +75,7 @@ tasks.register('compileDomainChecks', JavaCompile) {
     'wealthDomainCheck': 'com.qianwang.privatewealth.WealthDomainTests',
     'assetsV6Check': 'com.qianwang.privatewealth.AssetsV6Test',
     'sankeyCheck': 'com.qianwang.privatewealth.AssetSankeyTest',
+    'portfolioMapCheck': 'com.qianwang.privatewealth.PortfolioMapTest',
     'quoteBackupCheck': 'QuoteBackupTest'
 ].each { taskName, entryPoint ->
     tasks.register(taskName, JavaExec) {
@@ -85,7 +87,7 @@ tasks.register('compileDomainChecks', JavaCompile) {
 tasks.register('domainCheck') {
     group = 'verification'
     description = 'Run synthetic JVM domain, Sankey, quote and backup checks.'
-    dependsOn 'wealthDomainCheck', 'assetsV6Check', 'sankeyCheck', 'quoteBackupCheck', 'ledgerStorageCheck'
+    dependsOn 'wealthDomainCheck', 'assetsV6Check', 'sankeyCheck', 'portfolioMapCheck', 'quoteBackupCheck', 'ledgerStorageCheck'
 }
 
 // Execute the actual ledger/JSON paths with isolated JVM filesystem doubles.

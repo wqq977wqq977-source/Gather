@@ -71,6 +71,7 @@ def main():
                     "NavigationLayout",
                     "AssetSankey",
                     "AssetTree",
+                    "PortfolioMap",
                     "DisplayMoney",
                     "QuoteClient",
                     "HistoryRecovery",
@@ -79,6 +80,7 @@ def main():
             ROOT / "tests/AssetsV6Test.java",
             ROOT / "tests/AssetCalendarTest.java",
             ROOT / "tests/NavigationLayoutTest.java",
+            ROOT / "tests/PortfolioMapTest.java",
             ROOT / "tests/HistoryRecoveryTest.java",
         )
         run(
@@ -98,6 +100,12 @@ def main():
             "-cp",
             str(classes) + os.pathsep + str(platform),
             "com.qianwang.privatewealth.NavigationLayoutTest",
+        )
+        run(
+            java,
+            "-cp",
+            str(classes) + os.pathsep + str(platform),
+            "com.qianwang.privatewealth.PortfolioMapTest",
         )
         if options.serial:
             if not options.adb:
