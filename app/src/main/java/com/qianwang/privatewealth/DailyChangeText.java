@@ -19,6 +19,11 @@ public final class DailyChangeText {
         append(parts, "收入", current.incomeFen, money);
         append(parts, "余额调整", current.cashAdjustmentFen, money);
         append(parts, "持仓调整", current.holdingAdjustmentFen, money);
+        if (current.pendingChange(previous)) {
+            parts.add(current.missingStockQuote() ? "行情待核对" : "上次记录的行情待核对");
+            if (!current.sourcesKnown) parts.add("部分来源未记录");
+            return String.join(" · ", parts);
+        }
         long other = WealthStore.otherChangeFen(previous, current);
         if (current.sourcesKnown) {
             append(parts, "行情 / 估值", other, money);

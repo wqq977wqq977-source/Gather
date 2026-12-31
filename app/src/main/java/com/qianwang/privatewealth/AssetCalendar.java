@@ -12,13 +12,15 @@ public final class AssetCalendar {
     public static final class Day {
         public final LocalDate date;
         public final WealthStore.DailySnapshot current, previous;
+        private final boolean adjacent;
+        public final boolean pending;
         Day(LocalDate date, WealthStore.DailySnapshot current, WealthStore.DailySnapshot previous) {
             this.date = date; this.current = current; this.previous = previous;
+            adjacent = current != null && previous != null && LocalDate.parse(previous.day).plusDays(1).equals(date);
+            pending = current != null && current.pendingChange(previous);
         }
-        public boolean comparable() {
-            return current != null && previous != null && LocalDate.parse(previous.day).plusDays(1).equals(date);
-        }
-        public boolean gap() { return current != null && previous != null && !comparable(); }
+        public boolean comparable() { return adjacent && !pending; }
+        public boolean gap() { return current != null && previous != null && !adjacent; }
         public long delta() { return comparable() ? current.totalFen() - previous.totalFen() : 0; }
     }
 
@@ -28,7 +30,8 @@ public final class AssetCalendar {
         public int rising, falling, flat, gaps, recorded;
         public WealthStore.DailySnapshot baseline, last;
         Month(YearMonth month) { this.month = month; }
-        public boolean comparable() { return baseline != null && last != null && !baseline.day.equals(last.day); }
+        public boolean pending() { return last != null && last.pendingChange(baseline); }
+        public boolean comparable() { return baseline != null && last != null && !baseline.day.equals(last.day) && !pending(); }
         public long delta() { return comparable() ? last.totalFen() - baseline.totalFen() : 0; }
         public boolean startsAtBoundary() {
             return baseline != null && baseline.day.equals(month.atDay(1).minusDays(1).toString());

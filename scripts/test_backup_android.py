@@ -32,9 +32,14 @@ def run(*args, **kwargs):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--serial", required=True, help="Explicit emulator serial")
-    parser.add_argument(
-        "--adb", default=str(ROOT / ".local/android-sdk/platform-tools/adb")
-    )
+    sdk = Path.home() / "Library/Android/sdk"
+    if not sdk.is_dir() and (ROOT / ".local/android-sdk").is_dir():
+        sdk = ROOT / ".local/android-sdk"
+    for name in ("GUILONG_ANDROID_SDK", "ANDROID_HOME", "ANDROID_SDK_ROOT"):
+        if os.environ.get(name):
+            sdk = Path(os.environ[name])
+            break
+    parser.add_argument("--adb", default=str(sdk / "platform-tools/adb"))
     parser.add_argument("--adb-port", type=int, default=5041)
     parser.add_argument("--suite", choices=SUITES, default="backup")
     parser.add_argument(

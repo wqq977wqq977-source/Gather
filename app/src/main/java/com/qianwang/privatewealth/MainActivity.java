@@ -48,6 +48,7 @@ public class MainActivity extends Activity {
     private boolean followToday=true;
     private String displayedDay;
     private List<WealthStore.DailySnapshot> displayedHistory;
+    private boolean displayedPendingClose;
     private boolean calendarPercent;
     private boolean sankeyPage=false;
     private String sankeyAccountKey; private int sankeyCategory=-1;
@@ -82,17 +83,23 @@ public class MainActivity extends Activity {
     private void rememberDisplay(){
         displayedDay=WealthStore.today();
         displayedHistory=store==null?null:store.dailySnapshots;
+        displayedPendingClose=pendingClose(displayedHistory);
         displayedCurrency=currencyKey();
         if(followToday){
             calendarMonth=YearMonth.from(LocalDate.parse(displayedDay));
             calendarSelected=null;
         }
     }
+    private static boolean pendingClose(List<WealthStore.DailySnapshot> days){
+        return days!=null&&!days.isEmpty()&&days.get(days.size()-1).missingStockQuote();
+    }
     private void syncVisibleDay(){
         if(preview||editing||app.backup.busy())return;
         if(settingsPage){updateBackgroundStatus();return;}
         if(app.loadError!=null)return;
-        if(!WealthStore.today().equals(displayedDay)||displayedHistory!=store.dailySnapshots||!currencyKey().equals(displayedCurrency))
+        // An unchanged intraday quote can become overdue at the close while offline.
+        if(!WealthStore.today().equals(displayedDay)||displayedHistory!=store.dailySnapshots
+                ||displayedPendingClose!=pendingClose(displayedHistory)||!currencyKey().equals(displayedCurrency))
             refreshVisibleData();
         else if(quoteLabel!=null&&!app.refreshing)quoteLabel.setText(quoteText());
     }
@@ -784,11 +791,14 @@ public class MainActivity extends Activity {
         HeroChange(){
             List<WealthStore.DailySnapshot> history=store.dailySnapshots;
             int n=history.size();
-            comparable=n>1;
-            if(!comparable){
-                value=0;label=n==0?"等待第一条记录":"已开始记录 · 累积两天即可对比";percent="";return;
+            if(n<2){
+                comparable=false;value=0;label=n==0?"等待第一条记录":"已开始记录 · 累积两天即可对比";percent="";return;
             }
             WealthStore.DailySnapshot last=history.get(n-1),previous=history.get(n-2);
+            comparable=!last.pendingChange(previous);
+            if(!comparable){
+                value=0;label=last.missingStockQuote()?"估值待核对":"上次估值待核对";percent="";return;
+            }
             boolean adjacent=LocalDate.parse(previous.day).plusDays(1).toString().equals(last.day);
             label=last.day.equals(WealthStore.today())?(adjacent?"今日":"较上次记录"):"最近记录变化";
             value=last.totalFen()-previous.totalFen();percent=changePercent(previous.totalFen(),last.totalFen());
@@ -810,10 +820,11 @@ public class MainActivity extends Activity {
         TextView val=number("",13,ink);
         LinearLayout summary=row();summary.setGravity(Gravity.CENTER_VERTICAL);
         summary.addView(label);summary.addView(val,weight());
-        long diff=days.size()<2?0:days.get(days.size()-1).totalFen()-days.get(0).totalFen();
+        boolean comparable=comparableRange(days);
+        long diff=comparable?days.get(days.size()-1).totalFen()-days.get(0).totalFen():0;
         label.setText("期间变化  ");
-        fit(val,9,13);val.setText(days.size()<2?"—":signed(diff));
-        val.setTextColor(hidden||days.size()<2?muted:changeColor(diff));
+        fit(val,9,13);val.setText(comparable?signed(diff):"—");
+        val.setTextColor(hidden||!comparable?muted:changeColor(diff));
         boolean narrow=needsRoom();
         if(narrow){
             summary.setOrientation(LinearLayout.VERTICAL);
@@ -977,11 +988,12 @@ public class MainActivity extends Activity {
         for(WealthStore.Account a:store.accounts)if(!totals.containsKey(a.id))accountRow(a,fallback++,total);
         space(body,16);
         List<WealthStore.DailySnapshot> days=historyInRange(30);
-        long diff=days.size()>1?days.get(days.size()-1).totalFen()-days.get(0).totalFen():0;
+        boolean comparable=comparableRange(days);
+        long diff=comparable?days.get(days.size()-1).totalFen()-days.get(0).totalFen():0;
         LinearLayout trend=row();trend.setGravity(Gravity.CENTER_VERTICAL);trend.setPadding(dp(16),0,dp(12),0);
         trend.setMinimumHeight(dp(54));trend.setBackground(shape(surface,14));
         trend.addView(text("近 30 天变化",14,ink,false),weight());
-        TextView val=number(days.size()<2?"—":signed(diff),16,hidden||days.size()<2?muted:changeColor(diff));
+        TextView val=number(comparable?signed(diff):"—",16,hidden||!comparable?muted:changeColor(diff));
         val.setGravity(Gravity.END);fit(val,10,16);trend.addView(val,weight());
         trend.addView(new Icon(this,"chevronRight",accent),new LinearLayout.LayoutParams(dp(22),dp(20)));
         trend.setOnClickListener(v->showStatistics());body.addView(trend);
@@ -1076,7 +1088,7 @@ public class MainActivity extends Activity {
     private void statistics(){
         if(store.accounts.isEmpty()&&store.dailySnapshots.isEmpty()){empty("看见资产的每一步。","建立账户后，每天保留一份资产记录。", "添加账户",()->accountForm(null));space(body,12);LinearLayout sample=row();sample.setGravity(Gravity.CENTER);sample.addView(textAction("先看看示例",()->{safe(this::createPreview);render();}));body.addView(sample);return;}
         rangeSelector();List<WealthStore.DailySnapshot> history=historyInRange(statisticsDays);space(body,22);
-        boolean comparable=history.size()>1;long first=history.isEmpty()?0:history.get(0).totalFen(),last=history.isEmpty()?0:history.get(history.size()-1).totalFen();
+        boolean comparable=comparableRange(history);long first=history.isEmpty()?0:history.get(0).totalFen(),last=history.isEmpty()?0:history.get(history.size()-1).totalFen();
         LinearLayout metrics=row();metrics.addView(metric("期间资产变化",comparable?signed(last-first):"—",comparable&&!hidden?changeColor(last-first):ink),weight());metrics.addView(metric("变化幅度",comparable?changePercent(first,last):"—",ink),weight());body.addView(metrics);space(body,18);
         trendPanel(body,history,190);
         section("资产分布","桑基图",this::showFlow);distributionAnchor=body.getChildAt(body.getChildCount()-2);distribution();
@@ -1160,7 +1172,10 @@ public class MainActivity extends Activity {
                 String value=day.current==null&&day.date.isAfter(todayDate)?"":calendarCellValue(day);
                 TextView change=text(value,11,color,false);change.setGravity(Gravity.CENTER);fit(change,8,11);
                 cell.addView(change,new LinearLayout.LayoutParams(-1,dp(Math.max(16,15*getResources().getConfiguration().fontScale))));
-                cell.setSelected(selected);cell.setFocusable(true);cell.setContentDescription(day.date+"，"+(hidden?"金额已隐藏":day.comparable()?"资产变化 "+money.signed(day.delta())+"，"+changePercent(day.previous.totalFen(),day.current.totalFen()):day.gap()?"记录有间隔，点击查看":day.current==null?"无记录":"首条记录"));
+                String description=hidden?"金额已隐藏":day.comparable()
+                        ?"资产变化 "+money.signed(day.delta())+"，"+changePercent(day.previous.totalFen(),day.current.totalFen())
+                        :day.pending?"估值待核对":day.gap()?"记录有间隔，点击查看":day.current==null?"无记录":"首条记录";
+                cell.setSelected(selected);cell.setFocusable(true);cell.setContentDescription(day.date+"，"+description);
                 Runnable updateSelection=()->calendarSelection(cell,date,change,day);selectionUpdates.add(updateSelection);updateSelection.run();
                 cell.setOnClickListener(v->{if(day.date.toString().equals(calendarSelected))return;calendarSelected=day.date.toString();followToday=calendarSelected.equals(WealthStore.today());for(Runnable update:selectionUpdates)update.run();dayDetail.setMinimumHeight(Math.max(dayDetail.getMinimumHeight(),dayDetail.getHeight()));dayDetail.removeAllViews();calendarDayDetail(dayDetail,month);});
                 weekRow.addView(cell,new LinearLayout.LayoutParams(0,-1,1));
@@ -1186,7 +1201,7 @@ public class MainActivity extends Activity {
         LinearLayout summary=row();String label=month.startsAtBoundary()?"本月资产变化":"有记录期间变化";
         summary.addView(metric(label,month.comparable()?(calendarPercent?changePercent(month.baseline.totalFen(),month.last.totalFen()):signed(month.delta())):"—",hidden||!month.comparable()?ink:changeColor(month.delta())),weight());
         LinearLayout count=column();count.addView(text("上涨 / 下跌天数",12,muted,false));space(count,8);count.addView(number(hidden?"••• / •••":month.rising+" / "+month.falling,20,ink));summary.addView(count,weight());parent.addView(summary);space(parent,10);
-        String period=month.comparable()?month.baseline.day+" → "+month.last.day:month.recorded==0?"本月暂无记录":"尚无可比较的两条记录";
+        String period=month.comparable()?month.baseline.day+" → "+month.last.day:month.pending()?"估值待核对":month.recorded==0?"本月暂无记录":"尚无可比较的两条记录";
         parent.addView(text(period,12,muted,false));
         int observations=month.rising+month.falling+month.flat;
         if(!hidden&&observations>0){
@@ -1234,7 +1249,9 @@ public class MainActivity extends Activity {
             LinearLayout left=column();
             left.addView(text(selected.date.format(DateTimeFormatter.ofPattern("M 月 d 日",Locale.CHINA)),16,ink,true));
             space(left,4);
-            left.addView(text(snapshot.recoveredAt>0?"已补记":selected.gap()?"记录有间隔":pendingValuation(snapshot)?"估值待核对":"当日记录",12,muted,false));
+            String state=selected.pending||pendingValuation(snapshot)?"估值待核对":
+                    snapshot.recoveredAt>0?"已补记":selected.gap()?"记录有间隔":"当日记录";
+            left.addView(text(state,12,muted,false));
             row.addView(left,weight());
             LinearLayout right=column();
             TextView balance=number(amount(snapshot.totalFen()),18,ink);balance.setGravity(Gravity.END);fit(balance,10,18);
@@ -1251,6 +1268,7 @@ public class MainActivity extends Activity {
     private String calendarCellValue(AssetCalendar.Day day){
         if(hidden)return day.current==null?"—":"•••";
         if(day.current==null)return "—";
+        if(day.pending)return "待核对";
         if(day.gap())return "间隔";
         if(!day.comparable())return "首记";
         if(calendarPercent){
@@ -1275,6 +1293,9 @@ public class MainActivity extends Activity {
     private void rangeSelector(){
         LinearLayout control=row();control.setPadding(dp(4),dp(4),dp(4),dp(4));control.setBackground(shape(surface,14));String[] labels={"近 7 天","近 30 天","近 90 天","全部"};int[] days={7,30,90,0};
         for(int i=0;i<days.length;i++){final int range=days[i];boolean chosen=statisticsDays==range;TextView option=text(labels[i],13,chosen?accent:muted,chosen);option.setGravity(Gravity.CENTER);option.setMinimumHeight(dp(48));styleChoice(option,chosen,1);option.setContentDescription(labels[i]);option.setSelected(chosen);option.setFocusable(true);option.setOnClickListener(v->{if(statisticsDays==range)return;statisticsDays=range;render();});control.addView(option,new LinearLayout.LayoutParams(0,-2,1));}body.addView(control);
+    }
+    private static boolean comparableRange(List<WealthStore.DailySnapshot> days){
+        return days.size()>1&&!days.get(days.size()-1).pendingChange(days.get(0));
     }
     private List<WealthStore.DailySnapshot> historyInRange(int days){
         List<WealthStore.DailySnapshot> result=new ArrayList<>();String start=days==0?"":LocalDate.parse(WealthStore.today()).minusDays(days-1).toString();for(WealthStore.DailySnapshot value:store.dailySnapshots)if(start.isEmpty()||value.day.compareTo(start)>=0)result.add(value);return result;
@@ -1395,24 +1416,28 @@ public class MainActivity extends Activity {
     }
     private void dailyRow(LinearLayout target,WealthStore.DailySnapshot current){
         WealthStore.DailySnapshot previous=previousSnapshot(current);
+        boolean pending=current.pendingChange(previous);
         String state=previous==null?"首条记录":LocalDate.parse(previous.day).plusDays(1).toString().equals(current.day)?"较前日":"较上次记录";
         LinearLayout card=column();card.setPadding(0,dp(14),0,dp(14));
         LinearLayout row=row();row.setGravity(Gravity.CENTER_VERTICAL);
-        if(current.recoveredAt>0)state+=" · 已补记";
+        if(pending)state=current.missingStockQuote()?"估值待核对":"上次估值待核对";
+        else if(current.recoveredAt>0)state+=" · 已补记";
         else if(pendingValuation(current))state+=" · 估值待核对";
         LinearLayout left=column();left.addView(text(current.day+(current.day.equals(WealthStore.today())?" · 今天":""),13,ink,true));space(left,6);left.addView(text(state,11,muted,false));row.addView(left,weight());
         LinearLayout right=column();TextView balance=number(amount(current.totalFen()),16,ink);balance.setGravity(Gravity.END);right.addView(balance);space(right,6);
-        long delta=previous==null?0:current.totalFen()-previous.totalFen();String changeText=previous==null?"—":signed(delta);
+        boolean comparable=previous!=null&&!pending;
+        long delta=comparable?current.totalFen()-previous.totalFen():0;
+        String changeText=comparable?signed(delta):"—";
         TextView change=number(changeText,12,hidden?muted:changeColor(delta));change.setGravity(Gravity.END);right.addView(change);row.addView(right,weight());card.addView(row);
         String sources=DailyChangeText.describe(previous,current,money,hidden);
         space(card,8);card.addView(text(sources,11,muted,false));
         card.setBackground(selectable());card.setFocusable(true);card.setContentDescription(current.day+"，总资产 "+amount(current.totalFen())+"，"+state+" "+changeText+"，"+sources);card.setOnClickListener(v->snapshotInfo(current));target.addView(card);divider(target);
     }
-    private String snapshotLabel(WealthStore.DailySnapshot value){return dayLabel(value.day)+(value.recoveredAt>0?" · 已补记":value.day.equals(WealthStore.today())?" · 当天最新":" · 日记录");}
+    private String snapshotLabel(WealthStore.DailySnapshot value){return dayLabel(value.day)+(value.missingStockQuote()?" · 待核对":value.recoveredAt>0?" · 已补记":value.day.equals(WealthStore.today())?" · 当天最新":" · 日记录");}
     private String dayLabel(String day){return day.substring(0,4).equals(WealthStore.today().substring(0,4))?day.substring(5,7)+"."+day.substring(8,10):day.replace('-','.');}
     private String changePercent(long first,long last){if(hidden)return "•••";if(first==0)return "—";double value=100d*(last-first)/first;return String.format(Locale.CHINA,(value>0?"+":"")+"%.2f%%",value);}
     private boolean pendingValuation(WealthStore.DailySnapshot value){
-        return value.needsQuoteReview && value.day.compareTo(WealthStore.today())<0;
+        return value.needsQuoteReview && (value.day.compareTo(WealthStore.today())<0 || value.missingStockQuote());
     }
     private void snapshotInfo(WealthStore.DailySnapshot value){
         String source=value.oldestQuoteTime.isEmpty()?(value.quoteCorrectedAt>0?"原记录缺少报价":value.marketFen==0?"不含持仓":"尚无有效报价，按录入成本估值"):(preview?"示例行情 ":value.recoveredAt>0?"历史估值基准 ":value.quoteCorrectedAt>0?"原记录最早行情 ":"最早行情 ")+quoteTime(value.oldestQuoteTime);if(value.unquotedCount>0)source+="\n"+value.unquotedCount+" 笔未报价，按成本估值";
@@ -1469,7 +1494,10 @@ public class MainActivity extends Activity {
     private void marketMetrics(){
         LinearLayout panel=row();panel.setPadding(dp(14),dp(13),dp(8),dp(13));
         panel.setBackground(shape(sketch.chartSurface,14));
-        panel.addView(metric("行情变动合计",signed(store.dailyChange()),changeColor(store.dailyChange())),weight());panel.addView(metric("持仓浮盈",signed(store.totalProfit()),changeColor(store.totalProfit())),weight());body.addView(panel);
+        boolean pending=pendingClose(store.dailySnapshots);
+        long change=store.dailyChange();
+        panel.addView(metric("行情变动合计",pending?"—":signed(change),pending?muted:changeColor(change)),weight());
+        panel.addView(metric("持仓浮盈",signed(store.totalProfit()),changeColor(store.totalProfit())),weight());body.addView(panel);
     }
     private void accountRow(WealthStore.Account a,int index,long overviewTotal){
         LinearLayout r=row();r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(0,dp(10),0,dp(10));

@@ -34,6 +34,10 @@ public final class HistoryRecoveryTest {
             lateCoinSample(root.resolve("late-coin"));
             cashBeforePurchase(root.resolve("before-purchase"));
             exchangeHolidays(root.resolve("holiday"));
+            newYearRecovery(root.resolve("new-year"));
+            newYearObservation(root.resolve("new-year-observation"));
+            newYearMixed(root.resolve("new-year-mixed"));
+            exchangeCalendar2027();
             offlineDays(root.resolve("offline"));
             partialCorrection(root.resolve("one-delayed-close"));
             firstFriday(root.resolve("first-friday"));
@@ -215,6 +219,145 @@ public final class HistoryRecoveryTest {
                 "retain the September quote date across the month boundary");
         check(f.day(8).observedMarketChangeFen==100 && HistoryRecovery.plan(f.store)==null,
                 "only October 8 owns its market move");
+    }
+
+    private static Ledger yearEndLedger(Path path) throws Exception {
+        Ledger f = new Ledger(path, 31);
+        f.broker = f.store.addAccount("Broker", "securities", 0).id;
+        f.stock = f.store.addHolding(f.broker, ETF, "Fund", 100, 4_000_000).id;
+        f.quote(f.stock, "20261231150000", 4_100_000);
+        return f;
+    }
+
+    private static void newYearRecovery(Path path) throws Exception {
+        Ledger f = yearEndLedger(path);
+        f.instant = Instant.parse("2027-01-05T08:00:00Z");
+        f.quote(f.stock, "20270105150000", 4_050_000);
+
+        HistoryRecovery plan = HistoryRecovery.plan(f.store);
+        Prices prices = plan.fetch(() -> false);
+        check(plan.replay(f.store, prices, () -> true) == 3,
+                "the December 31 close alone must recover January 1-3, never January 4");
+        f.store.load();
+        YearMonth january = YearMonth.of(2027, 1);
+        for (int d = 1; d <= 3; d++) {
+            DailySnapshot day = f.day(d);
+            check(day.day.equals(january.atDay(d).toString()) && day.recoveredAt == f.millis()
+                    && !day.needsQuoteReview && day.marketFen == 41000 && day.observedMarketChangeFen == 0
+                    && day.positions.get(0).quoteTime.equals("20261231150000"), "New Year closure day " + d);
+        }
+        AssetCalendar.Month month = AssetCalendar.build(f.store.dailySnapshots, january);
+        check(month.days.get(3).current == null && month.days.get(4).gap() && month.flat == 3,
+                "missing Monday is neither a flat day nor a one-day return on Tuesday");
+        HistoryRecovery retry = HistoryRecovery.plan(f.store);
+        check(retry.targetCount() == 1 && retry.needsPrices(prices, ETF), "retry only the missing session");
+        JSONArray rows = new JSONArray()
+                .put(new JSONArray(Arrays.asList("2027-01-01", "4", "4.9", "5", "3")))
+                .put(new JSONArray(Arrays.asList("2027-01-04", "4", "4.3", "5", "3")));
+        JSONObject data = new JSONObject().put(ETF, new JSONObject().put("day", rows));
+        HistoryRecovery.parseStocks(new JSONObject().put("code", 0).put("data", data).toString(),
+                ETF, date(31), january.atDay(5), prices);
+        check(prices.latestBefore(ETF, january.atDay(4)).time.equals("20261231150000"),
+                "ignore a spurious holiday bar");
+        check(retry.replay(f.store, prices, () -> true) == 1, "restore Monday when its own close arrives");
+        f.store.load();
+        check(f.day(4).positions.get(0).quoteTime.equals("20270104150000") && f.day(4).marketFen == 43000
+                && f.day(4).observedMarketChangeFen == 2000 && f.day(5).observedMarketChangeFen == -2500
+                && HistoryRecovery.plan(f.store) == null, "each open session owns its move");
+
+        month = AssetCalendar.build(f.store.dailySnapshots, january);
+        check(month.startsAtBoundary() && month.flat == 3 && month.rising == 1 && month.falling == 1
+                && month.gaps == 0 && month.delta() == -500, "calendar reconciles to the December baseline");
+    }
+
+    private static void newYearObservation(Path path) throws Exception {
+        Ledger f = yearEndLedger(path);
+        f.instant = Instant.parse("2027-01-01T08:00:00Z");
+        f.store.recordIncome(f.bank, 12345, "奖金", "");
+        check(!f.day(1).needsQuoteReview, "December close is current on New Year's Day");
+        long recorded = f.day(1).recordedAt;
+        // v0.9.11 marked an observed holiday with a valid December close as stale.
+        JSONObject legacy = new JSONObject(f.store.exportJson());
+        legacy.getJSONArray("dailySnapshots").getJSONObject(1).put("needsQuoteReview", true);
+        f.store.importJson(legacy.toString());
+        f.instant = Instant.parse("2027-01-04T08:00:00Z");
+        f.store.recordToday();
+        check(f.day(2).needsQuoteReview, "the cached price cannot confirm the reopening session");
+        HistoryRecovery plan = HistoryRecovery.plan(f.store);
+        check(plan.replay(f.store, plan.fetch(() -> false), () -> true) == 3,
+                "correct an old observation and fill the two missing days offline");
+        f.store.load();
+        check(!f.day(1).needsQuoteReview && f.day(1).recordedAt == recorded && f.day(1).recoveredAt == 0
+                && f.day(1).quoteCorrectedAt == f.millis() && f.day(1).incomeFen == 12345
+                && f.day(3).cashFen == 112345, "keep original holiday income and observation time");
+        check(f.day(4).needsQuoteReview && f.day(4).recoveredAt == 0,
+                "an unconfirmed January 4 observation stays provisional");
+        YearMonth january = YearMonth.of(2027, 1);
+        AssetCalendar.Month month = AssetCalendar.build(f.store.dailySnapshots, january);
+        check(month.pending() && !month.comparable() && month.days.get(3).pending
+                && !month.days.get(3).comparable() && month.flat == 2 && month.rising == 1,
+                "an offline observation with no reopening price is not a flat session");
+        f.instant = Instant.parse("2027-01-05T08:00:00Z");
+        f.quote(f.stock, "20270105150000", 4_300_000);
+        month = AssetCalendar.build(f.store.dailySnapshots, january);
+        check(!month.days.get(4).comparable() && month.comparable() && month.delta() == 14345,
+                "do not report two sessions as a one-day gain against an unconfirmed price");
+        Prices monday = new Prices();
+        monday.add(ETF, new Price("20270104150000", 4_100_000));
+        check(HistoryRecovery.plan(f.store).apply(f.store, monday) == 1, "replace the stale observation");
+        month = AssetCalendar.build(f.store.dailySnapshots, january);
+        check(month.flat == 3 && month.rising == 2 && month.days.get(4).delta() == 2000,
+                "a confirmed unchanged close is flat and the next day owns its gain");
+
+        Ledger intraday = yearEndLedger(path.resolve("intraday"));
+        LocalDate mondayDate = january.atDay(4);
+        intraday.instant = mondayDate.atTime(14, 0).atZone(intraday.getZone()).toInstant();
+        intraday.store.recordToday();
+        check(intraday.day(1).missingStockQuote(mondayDate.atTime(14, 0)), "no stale quote during trading");
+        intraday.quote(intraday.stock, "20270104140000", 4_200_000);
+        check(!intraday.day(1).missingStockQuote(mondayDate.atTime(14, 59))
+                && intraday.day(1).missingStockQuote(mondayDate.atTime(15, 0)),
+                "a same-session quote can show intraday movement but cannot replace the close");
+    }
+
+    private static void newYearMixed(Path path) throws Exception {
+        Ledger f = yearEndLedger(path);
+        String wallet = f.store.addAccount("Wallet", "crypto", 0).id;
+        String coin = f.store.addCryptoHolding(wallet, BTC, "0.025", 400_000_000_000L).id;
+        f.quote(coin, "20261231230000", 400_000_000_000L);
+        f.instant = Instant.parse("2027-01-03T15:30:00Z");
+        f.quote(coin, "20270103230000", 403_000_000_000L);
+        check(!f.day(1).needsQuoteReview, "December stock close and January 3 crypto are both current");
+        HistoryRecovery plan = HistoryRecovery.plan(f.store);
+        Prices prices = plan.fetch(() -> false);
+        check(!plan.needsPrices(prices, ETF) && plan.needsPrices(prices, BTC) && plan.apply(f.store, prices) == 0,
+                "the stock holiday cannot carry forward a crypto quote");
+        prices.add(BTC, new Price("20270101230000", 401_000_000_000L));
+        check(plan.apply(f.store, prices) == 1 && f.day(2).day.equals("2027-01-03"),
+                "January 2 still needs a separate crypto quote");
+        prices.add(BTC, new Price("20270102230000", 402_000_000_000L));
+        check(HistoryRecovery.plan(f.store).apply(f.store, prices) == 1, "complete the mixed portfolio");
+        f.store.load();
+        for (int d = 1; d <= 3; d++) {
+            check(f.day(d).positions.get(0).quoteTime.equals("20261231150000")
+                    && f.day(d).positions.get(1).quoteTime.equals("2027010" + d + "230000")
+                    && f.day(d).observedMarketChangeFen == 2500, "only crypto moved on January " + d);
+        }
+    }
+
+    private static void exchangeCalendar2027() {
+        // Weekday closures from the exchange notices, independent of the production date ranges.
+        List<String> closedWeekdays = Arrays.asList("01-01", "02-05", "02-08", "02-09", "02-10", "02-11",
+                "02-12", "04-05", "05-03", "05-04", "05-05", "06-09", "09-15",
+                "10-01", "10-04", "10-05", "10-06", "10-07");
+        LocalDate lastClose = date(31);
+        check(WealthStore.stockDay(lastClose).equals(lastClose), "December 31 is a trading day");
+        for (LocalDate day = lastClose.plusDays(1); day.getYear() == 2027; day = day.plusDays(1)) {
+            if (day.getDayOfWeek().getValue() <= 5 && !closedWeekdays.contains(day.toString().substring(5))) {
+                lastClose = day;
+            }
+            check(WealthStore.stockDay(day).equals(lastClose), "expected " + lastClose + " close for " + day);
+        }
     }
 
     private static void offlineDays(Path path) throws Exception {

@@ -115,6 +115,29 @@ public final class WealthStore {
         public boolean sourcesKnown;
         public DailySnapshot() {}
         public long totalFen() { return add(cashFen, marketFen); }
+
+        // Preserve the observation, but never present a cached stock price as a new close.
+        boolean missingStockQuote() {
+            return needsQuoteReview && missingStockQuote(LocalDateTime.now(RECORD_ZONE));
+        }
+
+        boolean missingStockQuote(LocalDateTime now) {
+            if (!needsQuoteReview || positions.isEmpty()) return false;
+            LocalDate date = LocalDate.parse(day);
+            LocalDate session = stockDay(date);
+            boolean intraday = session.equals(date) && date.equals(now.toLocalDate()) && now.getHour() < 15;
+            String requiredDate = session.format(DateTimeFormatter.BASIC_ISO_DATE);
+            for (Holding h : positions) {
+                if (isCrypto(h)) continue;
+                if (!h.quoteTime.startsWith(requiredDate)
+                        || (!intraday && h.quoteTime.substring(8).compareTo("150000") < 0)) return true;
+            }
+            return false;
+        }
+
+        boolean pendingChange(DailySnapshot previous) {
+            return missingStockQuote() || (previous != null && previous.missingStockQuote());
+        }
     }
 
     private static final class State {
@@ -682,14 +705,22 @@ public final class WealthStore {
         return date;
     }
 
-    // Official 2026 mainland exchange schedules (links in docs/GUIDE.md). Never infer
+    // Official mainland exchange schedules (links in docs/GUIDE.md). Never infer
     // closures in another year from missing prices or a national workday calendar.
     private static boolean exchangeClosed(LocalDate date) {
-        if (date.getYear() != 2026) return false;
         int md = date.getMonthValue() * 100 + date.getDayOfMonth();
-        return md <= 103 || (md >= 215 && md <= 223) || (md >= 404 && md <= 406)
-                || (md >= 501 && md <= 505) || (md >= 619 && md <= 621)
-                || (md >= 925 && md <= 927) || (md >= 1001 && md <= 1007);
+        switch (date.getYear()) {
+            case 2026:
+                return md <= 103 || (md >= 215 && md <= 223) || (md >= 404 && md <= 406)
+                        || (md >= 501 && md <= 505) || (md >= 619 && md <= 621)
+                        || (md >= 925 && md <= 927) || (md >= 1001 && md <= 1007);
+            case 2027:
+                return md <= 103 || (md >= 205 && md <= 213) || (md >= 403 && md <= 405)
+                        || (md >= 501 && md <= 505) || md == 609 || md == 915
+                        || (md >= 1001 && md <= 1007);
+            default:
+                return false;
+        }
     }
 
     private static boolean needsReview(LocalDate date, List<Holding> holdings) {

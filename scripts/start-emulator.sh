@@ -6,9 +6,12 @@ if [[ ! -f "$IMAGE_PATH/system.img" ]]; then
     echo "Missing API 35 ARM64 image: $IMAGE_PATH" >&2
     exit 1
 fi
+# Use a fresh, disposable AVD for the ledger tests, never the daily device.
+qa_dir=$(mktemp -d "${TMPDIR:-/tmp}/gather-qa.XXXXXXXX")
+trap 'rm -rf -- "$qa_dir"' EXIT
+export ANDROID_AVD_HOME="$qa_dir"
 mkdir -p "$ANDROID_USER_HOME" "$ANDROID_AVD_HOME/Guilong.avd"
-if [[ ! -f "$ANDROID_AVD_HOME/Guilong.avd/config.ini" ]]; then
-    cat > "$ANDROID_AVD_HOME/Guilong.avd/config.ini" <<EOF
+cat >"$ANDROID_AVD_HOME/Guilong.avd/config.ini" <<EOF
 AvdId=Guilong
 avd.ini.displayname=Guilong - Private Ledger
 abi.type=arm64-v8a
@@ -33,15 +36,12 @@ tag.display=Google APIs
 PlayStore.enabled=false
 fastboot.forceColdBoot=yes
 EOF
-fi
-if [[ ! -f "$ANDROID_AVD_HOME/Guilong.ini" ]]; then
-    cat > "$ANDROID_AVD_HOME/Guilong.ini" <<EOF
+cat >"$ANDROID_AVD_HOME/Guilong.ini" <<EOF
 avd.ini.encoding=UTF-8
 path=$ANDROID_AVD_HOME/Guilong.avd
 target=android-35
 EOF
-fi
 "$ANDROID_SDK_ROOT/platform-tools/adb" -P "$ANDROID_ADB_SERVER_PORT" start-server
-exec "$ANDROID_SDK_ROOT/emulator/emulator" -avd Guilong \
+"$ANDROID_SDK_ROOT/emulator/emulator" -avd Guilong \
     -port "$GUILONG_EMULATOR_PORT" -no-snapshot -no-boot-anim -no-metrics \
     -no-audio "$@"

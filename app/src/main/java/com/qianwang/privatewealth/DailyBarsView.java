@@ -143,6 +143,7 @@ final class DailyBarsView extends View {
 
     static String state(AssetCalendar.Day day){
         if(day.current==null)return "无记录";
+        if(day.pending)return "估值待核对";
         if(day.previous==null)return "首条记录";
         if(day.gap())return "记录有间隔";
         return day.current.recoveredAt>0?"已补记":"当日变化";

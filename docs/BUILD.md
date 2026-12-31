@@ -4,7 +4,7 @@
 
 ## Android Studio / Gradle
 
-使用 JDK 17、Android SDK 35、Build Tools 35.0.0：
+CI 使用 JDK 17，本机也验证了 JDK 21。共享 SDK 需安装 Platform 35 和 Build Tools 35.0.0。在 macOS 上可将 SDK 的绝对路径写到本机 `local.properties` 的 `sdk.dir`，并使用默认的 `~/.gradle` 缓存。
 
 ```bash
 ./gradlew :app:assembleDebug
@@ -14,7 +14,7 @@ Wrapper 固定为 Gradle 8.11.1，AGP 8.9.2。首次构建需要下载依赖。G
 
 ## 本地离线构建器
 
-这是维护者已实际使用的构建路径。工具放在 `.local/toolchain`，或以 `ANDROID_TOOLS_HOME` 指定根目录：
+这是维护者已实际使用的构建路径。可用 `ANDROID_TOOLS_HOME` 指定工具目录，默认读取 `.local/toolchain`。本机该路径是指向 `~/Library/Android/toolchains/gather-35` 的兼容链接。里面的 `platform` 和 `build-tools/android-15` 分别链接共享 SDK 的 `platforms/android-35` 和 `build-tools/35.0.0`，另保留 ECJ 和 JRE 17。请勿递归清理链接目标。
 
 ```text
 toolchain/
@@ -33,7 +33,7 @@ export GUILONG_JAVA_HOME="$ANDROID_TOOLS_HOME/jdk-17.0.21+9-jre/Contents/Home"
 ./scripts/build.sh --release
 ```
 
-发行输出：`app/build/outputs/apk/release/Gather-0.9.11-release.apk`，同目录 JSON 记录版本、字节数及 SHA-256。release APK 禁用调试，沿用 `.local/signing/` 的私有签名身份。首次构建会生成本机身份；维护者原密钥不包含在仓库，其他人构建的签名自然不同。保管好密钥和密码文件，不要提交它们。
+发行输出：`app/build/outputs/apk/release/Gather-0.9.12-release.apk`，同目录 JSON 记录版本、字节数及 SHA-256。release APK 禁用调试，沿用 `.local/signing/` 的私有签名身份。首次构建会生成本机身份；维护者原密钥不包含在仓库，其他人构建的签名自然不同。保管好密钥和密码文件，不要提交它们。
 
 不传 `--release` 则生成 debug 变体，便于 `run-as` 设备测试。离线工具不下载或修改全局 SDK/JDK。
 
@@ -54,7 +54,7 @@ export GUILONG_JAVA_HOME="$ANDROID_TOOLS_HOME/jdk-17.0.21+9-jre/Contents/Home"
 ```bash
 python3 scripts/test_assets_v6.py
 # 使用指定模拟器的真实存储检查跨日补记和行情回补
-python3 scripts/test_assets_v6.py --serial emulator-5580 --adb .local/android-sdk/platform-tools/adb --adb-port 5041
+python3 scripts/test_assets_v6.py --serial emulator-5580 --adb "${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb" --adb-port 5041
 python3 scripts/test_domain.py
 python3 scripts/test_sankey.py
 ./scripts/test-quotes.sh
@@ -87,9 +87,11 @@ python3 scripts/test_backup_android.py --serial emulator-5580 --suite themes --c
 
 以上用例能验证任务代码与页面行为。验证系统自然调度时应另用专用模拟器，在后台跨过调度窗口，结合 `dumpsys jobscheduler`、`dumpsys alarm` 和「每日自动记录」核对。手动触发任务或调整系统时间无法单独证明自然调度。不要让个人账本参与校时实验。
 
-## 专用模拟器
+## 日常开发与临时测试设备
 
-设置 `GUILONG_ANDROID_SDK`，其中须含 platform-tools、emulator 及 API 35 ARM64 Google APIs 镜像，然后运行：
+日常开发使用已配置的共用设备 `Android-15-Dev`，可通过 `emulator -avd Android-15-Dev` 启动。以下脚本只用于隔离测试，每次启动都会创建空白设备，正常退出后自动删除临时磁盘。需要保留的测试结果请先导出。
+
+模拟器脚本和备份回归脚本依次读取 `GUILONG_ANDROID_SDK`、`ANDROID_HOME`、`ANDROID_SDK_ROOT`，默认使用 `~/Library/Android/sdk`。SDK 中须含 platform-tools、emulator 及 API 35 ARM64 Google APIs 镜像，然后运行：
 
 ```bash
 ./scripts/start-emulator.sh -no-window
@@ -97,9 +99,9 @@ python3 scripts/test_backup_android.py --serial emulator-5580 --suite themes --c
 ./scripts/adb.sh shell getprop sys.boot_completed
 ```
 
-启动完成返回 `1` 后可以安装 APK。专用 AVD 名称保留 `Guilong`，设备 `emulator-5580`、ADB 端口 5041；可通过 `GUILONG_EMULATOR_PORT` / `GUILONG_ADB_PORT` 覆盖。所有可变状态在被忽略的 `.local/` 中，不会提交到 Git。
+启动完成返回 `1` 后可以安装 APK。专用 AVD 名称保留 `Guilong`，设备 `emulator-5580`、ADB 端口 5041；可通过 `GUILONG_EMULATOR_PORT` / `GUILONG_ADB_PORT` 覆盖。ADB 身份仍保存在项目的 `.local/` 中。结束测试时执行 `./scripts/adb.sh emu kill`，等待启动脚本退出。
 
-## GitHub 正式签名发行（v0.9.11）
+## GitHub 正式签名发行（v0.9.12）
 
 正式发行需要**原版签名**，否则不能覆盖安装并保留现有账本。仓库不会保存私钥；发布工作流 `.github/workflows/release.yml` 必须配置以下 **Actions repository secrets**（不是提交代码或在 Issue 中粘贴）：
 
@@ -108,7 +110,7 @@ python3 scripts/test_backup_android.py --serial emulator-5580 --suite themes --c
 
 添加路径：仓库 **Settings → Secrets and variables → Actions → New repository secret**。此后在 **Actions → Publish signed Gather APK → Run workflow** 手动启动，或由主分支相关变更自动触发。缺少原密钥时工作流报错并停止，不会发布不兼容的 APK。
 
-工作流在 JDK 17 / Android SDK 35 下按发布档位验证：小版本仅构建与 APK 校验，大版本额外执行领域检查。正式发布前将下载已发布的 v0.7.1 APK，核对 SHA-256 和新旧 APK 的签名证书，并校验包名、版本号、APK 结构。全部通过后才生成 v0.9.11 GitHub Release，附 APK、SHA256SUMS.txt 与构建元数据。**若原密钥已丢失，不可自行生成替代签名后称其可原位升级。** 升级前请先在旧版本导出加密备份。
+工作流在 JDK 17 / Android SDK 35 下按发布档位验证：小版本仅构建与 APK 校验，大版本额外执行领域检查。正式发布前将下载已发布的 v0.7.1 APK，核对 SHA-256 和新旧 APK 的签名证书，并校验包名、版本号、APK 结构。全部通过后才生成 v0.9.12 GitHub Release，附 APK、SHA256SUMS.txt 与构建元数据。**若原密钥已丢失，不可自行生成替代签名后称其可原位升级。** 升级前请先在旧版本导出加密备份。
 
 ## 发布检查档位
 
